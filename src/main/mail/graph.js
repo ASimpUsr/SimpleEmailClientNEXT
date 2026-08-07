@@ -190,13 +190,26 @@ async function getMessage(account, messageId, folderId) {
 
   const tryFetch = async (path) => {
     const m = await client.api(path).get();
+    let attachments = [];
+    try {
+      const attResult = await client.api(path + '/attachments').get();
+      attachments = attResult.value || [];
+    } catch (err) {
+      console.warn('Failed to fetch attachments:', err);
+    }
     return {
       uid: m.id,
       subject: m.subject,
       from: m.from?.emailAddress?.address || '',
       date: new Date(m.receivedDateTime).toLocaleString(),
       html: m.body?.contentType === 'html' ? m.body.content : '',
-      text: m.body?.contentType === 'text' ? m.body.content : ''
+      text: m.body?.contentType === 'text' ? m.body.content : '',
+      attachments: attachments.map(att => ({
+        filename: att.name,
+        content: att.contentBytes,
+        contentType: att.contentType,
+        size: att.size
+      }))
     };
   };
 
@@ -226,13 +239,24 @@ async function getMessage(account, messageId, folderId) {
         .get();
       const first = result.value?.find(item => item.id === rawId || item.id === encodeURIComponent(rawId));
       if (first) {
+        let attachments = [];
+        try {
+          const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
+          attachments = attResult.value || [];
+        } catch (err) {}
         return {
           uid: first.id,
           subject: first.subject,
           from: first.from?.emailAddress?.address || '',
           date: new Date(first.receivedDateTime).toLocaleString(),
           html: first.body?.contentType === 'html' ? first.body.content : '',
-          text: first.body?.contentType === 'text' ? first.body.content : ''
+          text: first.body?.contentType === 'text' ? first.body.content : '',
+          attachments: attachments.map(att => ({
+            filename: att.name,
+            content: att.contentBytes,
+            contentType: att.contentType,
+            size: att.size
+          }))
         };
       }
     } catch (err) {
@@ -258,8 +282,37 @@ async function sendMail(account, mail) {
     },
     saveToSentItems: true
   };
+
+  // 添加附件
+  if (mail.attachments && mail.attachments.length > 0) {
+    message.message.attachments = mail.attachments.map(att => ({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name: att.filename,
+      contentBytes: att.content,
+      contentType: att.contentType || getContentType(att.filename)
+    }));
+  }
+
   await client.api('/me/sendMail').post(message);
   return true;
+}
+
+function getContentType(filename) {
+  const ext = filename.split('.').pop().toLowerCase();
+  const types = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'gif': 'image/gif',
+    'pdf': 'application/pdf',
+    'doc': 'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls': 'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'txt': 'text/plain',
+    'zip': 'application/zip'
+  };
+  return types[ext] || 'application/octet-stream';
 }
 
 async function deleteMessage(account, messageId) {

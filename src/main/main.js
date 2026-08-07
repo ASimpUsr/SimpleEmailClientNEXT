@@ -51,6 +51,11 @@ ipcMain.handle('config:set', (_, key, value) => {
       w.webContents.send('i18n:changed');
     });
   }
+  if (key.startsWith('general.theme')) {
+    BrowserWindow.getAllWindows().forEach(w => {
+      w.webContents.send('theme:changed');
+    });
+  }
   return true;
 });
 
@@ -97,6 +102,7 @@ function createMainWindow() {
     icon: path.join(__dirname, '../../assets/icon.png')
   });
 
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
 
   // 记忆窗口状态
@@ -145,27 +151,9 @@ function openMailtoWindow(mailtoUrl) {
 }
 
 function openSettingsWindow() {
-  if (settingsWindow) {
-    settingsWindow.focus();
-    return;
+  if (mainWindow) {
+    mainWindow.webContents.send('settings:show');
   }
-
-  settingsWindow = new BrowserWindow({
-    width: 640,
-    height: 520,
-    resizable: false,
-    parent: mainWindow,
-    modal: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-
-  settingsWindow.setMenuBarVisibility(false);
-  settingsWindow.loadFile(path.join(__dirname, '../renderer/settings.html'));
-  settingsWindow.on('closed', () => { settingsWindow = null; });
 }
 
 function openPreviewWindow(message) {
@@ -182,11 +170,11 @@ function openPreviewWindow(message) {
     height: 700,
     minWidth: 700,
     minHeight: 520,
-    parent: mainWindow,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: getConfig().security.allowMailJavaScript,
+      sandbox: !getConfig().security.allowMailJavaScript
     }
   });
 
@@ -230,6 +218,84 @@ ipcMain.handle('open-external', async (_, url) => {
 const { clipboard } = require('electron');
 ipcMain.handle('clipboard:readText', () => clipboard.readText());
 ipcMain.handle('clipboard:writeText', (_, text) => clipboard.writeText(String(text || '')));
+
+// 文件对话框
+const { dialog } = require('electron');
+const fs = require('fs');
+const pathModule = require('path');
+
+ipcMain.handle('dialog:selectFiles', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: '所有文件', extensions: ['*'] }
+    ]
+  });
+  if (result.canceled) return [];
+  return result.filePaths;
+});
+
+ipcMain.handle('dialog:selectImage', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    filters: [
+      { name: '图片文件', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'] }
+    ]
+  });
+  if (result.canceled) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('dialog:selectFolder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory']
+  });
+  if (result.canceled) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('file:read', async (_, filePath) => {
+  try {
+    const buffer = fs.readFileSync(filePath);
+    return buffer.toString('base64');
+  } catch (e) {
+    return null;
+  }
+});
+
+ipcMain.handle('file:getInfo', async (_, filePath) => {
+  try {
+    const stats = fs.statSync(filePath);
+    return {
+      name: pathModule.basename(filePath),
+      path: filePath,
+      size: stats.size,
+      ext: pathModule.extname(filePath).toLowerCase()
+    };
+  } catch (e) {
+    return null;
+  }
+});
+
+ipcMain.handle('attachment:download', async (_, attachment) => {
+  const downloadsPath = app.getPath('downloads');
+  const result = await dialog.showSaveDialog(mainWindow, {
+    defaultPath: pathModule.join(downloadsPath, attachment.filename),
+    filters: [
+      { name: '所有文件', extensions: ['*'] }
+    ]
+  });
+  
+  if (result.canceled) return false;
+  
+  try {
+    const buffer = Buffer.from(attachment.content, 'base64');
+    fs.writeFileSync(result.filePath, buffer);
+    return true;
+  } catch (e) {
+    return { error: e.message };
+  }
+});
 
 // 注册 mailto 协议
 ipcMain.handle('mailto:register', () => {

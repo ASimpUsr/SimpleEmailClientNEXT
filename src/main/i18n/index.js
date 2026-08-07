@@ -4,69 +4,52 @@ const { getConfig } = require('../config');
 const zhCN = require('./zh-CN.json');
 const en = require('./en.json');
 
-let inited = false;
+const resources = {
+  'zh-CN': { translation: zhCN },
+  'en': { translation: en }
+};
 
-function initI18n() {
-  const cfg = getConfig();
-  let lang = cfg.general.language;
+const i18nConfig = {
+  supportedLngs: ['en', 'zh-CN'],
+  fallbackLng: 'en',
+  resources
+};
+
+function getLanguage() {
+  let lang = getConfig().general.language;
 
   if (Array.isArray(lang)) {
     lang = lang.find(item => typeof item === 'string' && item) || lang[0];
   }
   if (typeof lang !== 'string') {
-    if (lang && typeof lang.toString === 'function') {
-      lang = String(lang);
-    } else {
-      lang = '';
-    }
+    lang = lang?.toString() || '';
   }
 
   if (lang === 'system' || !lang) {
-    const locale = (app && typeof app.getLocale === 'function') ? app.getLocale() : process.env.LANG;
+    const locale = app?.getLocale?.() || process.env.LANG;
     lang = locale || 'en';
   }
 
-  if (typeof lang === 'string') {
-    lang = lang.trim();
-    if (lang.toLowerCase().startsWith('zh')) {
-      lang = 'zh-CN';
-    } else if (lang.toLowerCase().startsWith('en')) {
-      lang = 'en';
-    } else {
-      lang = 'en';
-    }
-  } else {
-    lang = 'en';
-  }
+  lang = lang.trim().toLowerCase();
+  if (lang.startsWith('zh')) return 'zh-CN';
+  if (lang.startsWith('en')) return 'en';
+  return 'en';
+}
 
+function initI18n() {
   try {
     i18next.init({
-      lng: lang,
-      supportedLngs: ['en', 'zh-CN'],
-      fallbackLng: 'en',
-      resources: {
-        'zh-CN': { translation: zhCN },
-        'en': { translation: en }
-      }
+      lng: getLanguage(),
+      ...i18nConfig
     });
-    inited = true;
   } catch (err) {
-    console.error('Failed to init i18n, fallback to en', err);
-    i18next.init({
-      lng: 'en',
-      supportedLngs: ['en', 'zh-CN'],
-      fallbackLng: 'en',
-      resources: {
-        'zh-CN': { translation: zhCN },
-        'en': { translation: en }
-      }
-    });
-    inited = true;
+    console.error('Failed to init i18n:', err);
+    i18next.init({ lng: 'en', ...i18nConfig });
   }
 }
 
 function t(key) {
-  if (!inited) initI18n();
+  if (!i18next.isInitialized) initI18n();
   return i18next.t(key);
 }
 

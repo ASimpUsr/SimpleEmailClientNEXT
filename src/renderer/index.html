@@ -67,6 +67,111 @@
     </section>
   </div>
 
+  <!-- 设置面板（内嵌） -->
+  <div id="settingsPanel" class="settings-panel hidden">
+    <div class="settings-header">
+      <h2 data-i18n="settings.title">设置</h2>
+      <button id="btnCloseSettings" class="icon-btn">&times;</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-tabs">
+        <button class="settings-tab active" data-tab="general" data-i18n="settings.general">常规</button>
+        <button class="settings-tab" data-tab="security" data-i18n="settings.security">安全</button>
+        <button class="settings-tab" data-tab="appearance" data-i18n="settings.appearance">外观</button>
+      </div>
+      
+      <div class="settings-content">
+        <!-- 常规设置 -->
+        <div id="settingsGeneral" class="settings-tab-panel">
+          <div class="setting-item">
+            <label data-i18n="settings.language">界面语言</label>
+            <select id="settingLanguage">
+              <option value="system" data-i18n="settings.languageSystem">跟随系统</option>
+              <option value="zh-CN">简体中文</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingAutoRefresh">
+              <span data-i18n="settings.autoRefresh">自动刷新收件箱</span>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label data-i18n="settings.refreshInterval">刷新间隔（秒）</label>
+            <input type="number" id="settingRefreshInterval" min="60" max="3600">
+          </div>
+
+          <div class="setting-item">
+            <label data-i18n="settings.mailPageSize">邮件单页显示数量</label>
+            <input type="number" id="settingMailPageSize" min="10" max="200">
+          </div>
+
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingMailto">
+              <span data-i18n="settings.mailtoRegister">注册 MailTo 协议</span>
+            </label>
+            <p class="desc" data-i18n="settings.mailtoRegisterDesc">注册后点击网页 mailto 链接将自动打开本程序</p>
+          </div>
+
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingDevTools">
+              <span data-i18n="settings.allowDevTools">允许邮件预览打开 DevTools</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 外观设置 -->
+        <div id="settingsAppearance" class="settings-tab-panel hidden">
+          <div class="setting-item">
+            <label data-i18n="settings.theme">主题</label>
+            <select id="settingTheme">
+              <option value="system" data-i18n="settings.themeSystem">跟随系统</option>
+              <option value="light" data-i18n="settings.themeLight">浅色</option>
+              <option value="dark" data-i18n="settings.themeDark">深色</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 安全设置 -->
+        <div id="settingsSecurity" class="settings-tab-panel hidden">
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingEncryptCred">
+              <span data-i18n="security.encryptCredentials">加密存储登录凭据</span>
+            </label>
+            <p class="desc" data-i18n="security.encryptCredentialsDesc">使用系统密钥加密密码和 Token，仅当前用户可解密</p>
+          </div>
+
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingMicrosoftSSL">
+              <span data-i18n="security.microsoftSSL">Microsoft 登录时使用 SSL 加密</span>
+            </label>
+            <p class="desc" data-i18n="security.microsoftSSLDesc">可能导致部分网络环境登录失败</p>
+          </div>
+
+          <div class="setting-item">
+            <label>
+              <input type="checkbox" id="settingMailJS">
+              <span data-i18n="security.allowMailJS">允许邮件预览使用 JavaScript</span>
+            </label>
+            <p class="desc" data-i18n="security.allowMailJSDesc">关闭可降低恶意邮件追踪和攻击风险</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="settings-actions">
+        <button id="btnSettingsCancel" data-i18n="settings.cancel">取消</button>
+        <button id="btnSettingsSave" class="primary-btn" data-i18n="settings.ok">保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 移动邮件弹窗 -->
   <div id="moveModal" class="modal hidden">
     <div class="modal-content">
@@ -85,6 +190,7 @@
   <!-- 添加账户弹窗 -->
   <div id="accountModal" class="modal hidden">
     <div class="modal-content">
+      <button class="modal-close" id="btnCloseAccountModal">&times;</button>
       <h3 data-i18n="account.add">添加账户</h3>
       <div class="account-tabs">
         <button class="tab-btn active" data-tab="microsoft" data-i18n="account.microsoftLogin">使用 Microsoft 登录</button>
@@ -144,7 +250,12 @@
       </div>
       <div class="form-group">
         <label data-i18n="mail.content">内容</label>
-        <textarea id="composeBody" rows="12"></textarea>
+        <textarea id="composeBody" rows="10"></textarea>
+      </div>
+      <div class="form-group">
+        <label data-i18n="mail.attachments">附件</label>
+        <div class="attachment-list" id="attachmentList"></div>
+        <button id="btnAddAttachment" class="secondary-btn" data-i18n="mail.addAttachment">添加附件</button>
       </div>
       <div class="modal-actions">
         <button id="btnCancelSend" data-i18n="common.cancel">取消</button>

@@ -19,6 +19,18 @@ contextBridge.exposeInMainWorld('secxAPI', {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   clipboardReadText: () => ipcRenderer.invoke('clipboard:readText'),
   clipboardWriteText: (text) => ipcRenderer.invoke('clipboard:writeText', text),
+  
+  // 文件选择
+  selectFiles: () => ipcRenderer.invoke('dialog:selectFiles'),
+  selectImage: () => ipcRenderer.invoke('dialog:selectImage'),
+  selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
+  
+  // 读取文件
+  readFile: (path) => ipcRenderer.invoke('file:read', path),
+  getFileInfo: (path) => ipcRenderer.invoke('file:getInfo', path),
+
+  // 附件下载
+  downloadAttachment: (attachment) => ipcRenderer.invoke('attachment:download', attachment),
 
   // MailTo
   registerMailto: () => ipcRenderer.invoke('mailto:register'),
@@ -26,6 +38,8 @@ contextBridge.exposeInMainWorld('secxAPI', {
   isMailtoRegistered: () => ipcRenderer.invoke('mailto:isRegistered'),
   onMailtoData: (callback) => ipcRenderer.on('mailto-data', (_, url) => callback(url)),
   onI18nChanged: (callback) => ipcRenderer.on('i18n:changed', callback),
+  onThemeChanged: (callback) => ipcRenderer.on('theme:changed', callback),
+  onSettingsShow: (callback) => ipcRenderer.on('settings:show', callback),
   onMailPreviewData: (callback) => ipcRenderer.on('mail:preview-data', (_, message) => callback(message)),
 
   // 邮件操作

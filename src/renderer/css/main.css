@@ -19,27 +19,32 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   padding: 16px;
   border-bottom: 1px solid #e0e0e0;
 }
-.sidebar-header h2 { font-size: 16px; font-weight: 600; }
+.sidebar-header h2 { font-size: 16px; font-weight: 600; color: #1a1a1a; }
 
 .section-header {
   padding: 12px 16px 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #666;
+  color: #555;
   text-transform: uppercase;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.icon-btn {
+.icon-btn { background: none; border: none; font-size: 18px; cursor: pointer; color: #444; padding: 0 4px; }
+.icon-btn:hover { color: #0066cc; }
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
   background: none;
   border: none;
-  font-size: 18px;
+  font-size: 24px;
   cursor: pointer;
   color: #666;
-  padding: 0 4px;
+  line-height: 1;
 }
-.icon-btn:hover { color: #0078d4; }
+.modal-close:hover { color: #333; }
 
 .account-list, .folder-tree {
   list-style: none;
@@ -51,9 +56,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   display: flex;
   align-items: center;
   gap: 8px;
+  color: #333;
 }
-.account-list li:hover, .folder-tree li:hover { background: #e8e8e8; }
-.account-list li.active, .folder-tree li.active { background: #d0e0f5; color: #0078d4; }
+.account-list li:hover, .folder-tree li:hover { background: #e5e5e5; }
+.account-list li.active, .folder-tree li.active { background: #cce4ff; color: #0052a3; }
 
 .sidebar-footer {
   margin-top: auto;
@@ -64,12 +70,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 }
 .sidebar-footer button {
   flex: 1;
-  padding: 6px;
-  border: 1px solid #ccc;
+  padding: 8px;
+  border: 1px solid #bbb;
   background: #fff;
   cursor: pointer;
   border-radius: 4px;
   color: #333;
+  font-size: 13px;
 }
 .sidebar-footer button:hover { background: #f0f0f0; }
 
@@ -79,6 +86,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   border-right: 1px solid #e0e0e0;
   display: flex;
   flex-direction: column;
+  background: #fff;
 }
 .panel-toolbar {
   padding: 8px 12px;
@@ -88,44 +96,47 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   align-items: center;
 }
 .panel-toolbar button {
-  padding: 4px 12px;
-  border: 1px solid #ccc;
+  padding: 6px 14px;
+  border: 1px solid #bbb;
   background: #fff;
   cursor: pointer;
   border-radius: 4px;
   color: #333;
+  font-size: 13px;
 }
-.panel-toolbar button:hover { background: #f0f0f0; }
+.panel-toolbar button:hover { background: #f5f5f5; }
 .spacer { flex: 1; }
 
 .mail-list { flex: 1; overflow-y: auto; }
 .mail-item {
   padding: 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid #eee;
   cursor: pointer;
 }
-.mail-item:hover { background: #f5f5f5; }
+.mail-item:hover { background: #f8f8f8; }
 .mail-item.active { background: #e5f0ff; }
-.mail-item .from { font-weight: 600; margin-bottom: 4px; }
+.mail-item .from { font-weight: 600; margin-bottom: 4px; color: #222; }
 .mail-item .subject {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #555;
+  color: #444;
   margin-bottom: 4px;
 }
-.mail-item .date { font-size: 12px; color: #999; }
+.mail-item .date { font-size: 12px; color: #777; }
 
 /* 邮件预览 */
 .mail-preview-panel {
   flex: 1;
   display: flex;
   flex-direction: column;
+  background: #fff;
 }
 .mail-meta {
   padding: 12px 16px;
   border-bottom: 1px solid #e0e0e0;
   line-height: 1.8;
+  color: #333;
 }
 .mail-content {
   flex: 1;
@@ -140,29 +151,42 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 
 /* 通用组件 */
 .primary-btn {
-  background: #0078d4;
+  background: #0066cc;
   color: #fff;
   border: none;
   padding: 8px 16px;
   border-radius: 4px;
   cursor: pointer;
+  font-size: 13px;
 }
-.primary-btn:hover { background: #106ebe; }
+.primary-btn:hover { background: #0052a3; }
+.secondary-btn {
+  background: #f5f5f5;
+  color: #333;
+  border: 1px solid #bbb;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.secondary-btn:hover { background: #e8e8e8; }
 .danger-btn {
-  background: #d13438;
+  background: #cc3333;
   color: #fff;
   border: none;
   padding: 6px 12px;
   border-radius: 4px;
   cursor: pointer;
+  font-size: 13px;
 }
+.danger-btn:hover { background: #b32d2d; }
 .full-width { width: 100%; }
 
 /* 弹窗 */
 .modal {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.4);
+  background: rgba(0,0,0,0.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,9 +200,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   width: 480px;
   max-height: 80vh;
   overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
 }
 .modal-content.large { width: 640px; }
-.modal-content h3 { margin-bottom: 16px; }
+.modal-content h3 { margin-bottom: 16px; color: #1a1a1a; }
 
 .account-tabs {
   display: flex;
@@ -193,10 +218,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   background: none;
   cursor: pointer;
   border-bottom: 2px solid transparent;
+  color: #555;
 }
 .tab-btn.active {
-  border-bottom-color: #0078d4;
-  color: #0078d4;
+  border-bottom-color: #0066cc;
+  color: #0066cc;
   font-weight: 600;
 }
 .tab-content.hidden { display: none; }
@@ -206,14 +232,27 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   display: block;
   margin-bottom: 4px;
   font-size: 13px;
-  color: #555;
+  color: #444;
 }
-.form-group input, .form-group textarea {
+.form-group input, .form-group textarea, .form-group select {
   width: 100%;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 1px solid #ccc;
   border-radius: 4px;
   font-size: 14px;
+  color: #333;
+  background: #fff;
+}
+.form-group input:focus, .form-group textarea:focus {
+  outline: none;
+  border-color: #0066cc;
+}
+.input-with-btn {
+  display: flex;
+  gap: 8px;
+}
+.input-with-btn input {
+  flex: 1;
 }
 .form-row {
   display: flex;
@@ -221,7 +260,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 }
 .form-row .form-group { flex: 1; }
 
-.hint { font-size: 12px; color: #888; margin-top: 8px; text-align: center; }
+.hint { font-size: 12px; color: #666; margin-top: 8px; text-align: center; }
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -229,12 +268,14 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   margin-top: 16px;
 }
 .modal-actions button {
-  padding: 6px 16px;
-  border: 1px solid #ccc;
+  padding: 8px 16px;
+  border: 1px solid #bbb;
   background: #fff;
   cursor: pointer;
   border-radius: 4px;
+  color: #333;
 }
+.modal-actions button:hover { background: #f0f0f0; }
 
 .pagination-bar {
   display: flex;
@@ -246,10 +287,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 }
 .pagination-btn {
   padding: 6px 10px;
-  border: 1px solid #ccc;
+  border: 1px solid #bbb;
   background: #fff;
   cursor: pointer;
   border-radius: 4px;
+  color: #333;
 }
 .pagination-btn:hover { background: #f0f0f0; }
 .pagination-btn:disabled { color: #999; cursor: default; }
@@ -263,19 +305,20 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
 .pagination-number {
   min-width: 28px;
   padding: 4px 6px;
-  border: 1px solid #ccc;
+  border: 1px solid #bbb;
   background: #fff;
   border-radius: 4px;
   cursor: pointer;
+  color: #333;
 }
 .pagination-number.active {
-  background: #0078d4;
+  background: #0066cc;
   color: #fff;
-  border-color: #0078d4;
+  border-color: #0066cc;
 }
 .pagination-number:hover { background: #f0f0f0; }
 .pagination-ellipsis {
-  color: #888;
+  color: #666;
   padding: 0 2px;
 }
 
@@ -284,17 +327,280 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; f
   position: fixed;
   background: #fff;
   border: 1px solid #ccc;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.15);
   border-radius: 6px;
   z-index: 2000;
   min-width: 160px;
   overflow: hidden;
 }
 .context-menu .item {
-  padding: 8px 12px;
+  padding: 8px 14px;
   cursor: pointer;
   font-size: 14px;
   color: #333;
 }
-.context-menu .item:hover { background: #f5f5f5; }
+.context-menu .item:hover { background: #f0f0f0; }
 .context-menu .item.disabled { color: #999; cursor: default; }
+
+/* 设置面板 */
+.settings-panel {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.settings-panel.hidden { display: none; }
+.settings-panel .settings-body {
+  background: #fff;
+  border-radius: 8px;
+  width: 600px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+.settings-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.settings-header h2 { font-size: 18px; color: #1a1a1a; }
+.settings-tabs {
+  display: flex;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 0 20px;
+}
+.settings-tab {
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #555;
+  font-size: 14px;
+  border-bottom: 2px solid transparent;
+}
+.settings-tab.active {
+  border-bottom-color: #0066cc;
+  color: #0066cc;
+  font-weight: 500;
+}
+.settings-content {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+}
+.settings-tab-panel.hidden { display: none; }
+.setting-item {
+  margin-bottom: 16px;
+}
+.setting-item > label {
+  display: block;
+  font-size: 14px;
+  color: #333;
+  margin-bottom: 4px;
+}
+.setting-item select, .setting-item input[type="number"], .setting-item input[type="text"] {
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #333;
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+}
+.setting-item input[type="checkbox"] {
+  margin-right: 6px;
+}
+.setting-item .desc {
+  font-size: 12px;
+  color: #666;
+  margin-top: 4px;
+}
+.settings-actions {
+  padding: 16px 20px;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.settings-actions button {
+  padding: 8px 16px;
+  border: 1px solid #bbb;
+  background: #fff;
+  cursor: pointer;
+  border-radius: 4px;
+  color: #333;
+}
+.settings-actions button:hover { background: #f0f0f0; }
+
+/* 附件列表 */
+.attachment-list {
+  margin-bottom: 8px;
+}
+.attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+.attachment-item .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #333;
+}
+.attachment-item .size {
+  font-size: 12px;
+  color: #777;
+  margin: 0 8px;
+}
+.attachment-item .remove {
+  cursor: pointer;
+  color: #cc3333;
+  font-size: 16px;
+}
+
+/* 深色模式 */
+body.dark {
+  color: #e0e0e0;
+  background: #1e1e1e;
+}
+body.dark .sidebar {
+  background: #252526;
+  border-right-color: #3c3c3c;
+}
+body.dark .sidebar-header {
+  border-bottom-color: #3c3c3c;
+}
+body.dark .sidebar-header h2 { color: #e0e0e0; }
+body.dark .section-header { color: #999; }
+body.dark .icon-btn { color: #ccc; }
+body.dark .icon-btn:hover { color: #4da6ff; }
+body.dark .account-list li, body.dark .folder-tree li {
+  color: #ccc;
+}
+body.dark .account-list li:hover, body.dark .folder-tree li:hover {
+  background: #2a2d2e;
+}
+body.dark .account-list li.active, body.dark .folder-tree li.active {
+  background: #094771;
+  color: #4da6ff;
+}
+body.dark .sidebar-footer {
+  border-top-color: #3c3c3c;
+}
+body.dark .sidebar-footer button {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .sidebar-footer button:hover { background: #3c3c3c; }
+body.dark .mail-list-panel {
+  background: #1e1e1e;
+  border-right-color: #3c3c3c;
+}
+body.dark .panel-toolbar {
+  border-bottom-color: #3c3c3c;
+}
+body.dark .panel-toolbar button {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .panel-toolbar button:hover { background: #3c3c3c; }
+body.dark .mail-item {
+  border-bottom-color: #2d2d2d;
+}
+body.dark .mail-item:hover { background: #2a2d2e; }
+body.dark .mail-item.active { background: #094771; }
+body.dark .mail-item .from { color: #ccc; }
+body.dark .mail-item .subject { color: #999; }
+body.dark .mail-item .date { color: #777; }
+body.dark .mail-preview-panel {
+  background: #1e1e1e;
+}
+body.dark .mail-meta {
+  border-bottom-color: #3c3c3c;
+  color: #ccc;
+}
+body.dark .context-menu {
+  background: #2d2d2d;
+  border-color: #444;
+}
+body.dark .context-menu .item { color: #ccc; }
+body.dark .context-menu .item:hover { background: #3c3c3c; }
+body.dark .modal-content {
+  background: #252526;
+  color: #ccc;
+}
+body.dark .modal-content h3 { color: #e0e0e0; }
+body.dark .account-tabs { border-bottom-color: #3c3c3c; }
+body.dark .tab-btn { color: #999; }
+body.dark .tab-btn.active { color: #4da6ff; border-bottom-color: #4da6ff; }
+body.dark .form-group label { color: #aaa; }
+body.dark .form-group input, body.dark .form-group textarea, body.dark .form-group select {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .modal-actions button {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .modal-actions button:hover { background: #3c3c3c; }
+body.dark .pagination-bar { border-top-color: #3c3c3c; }
+body.dark .pagination-btn {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .pagination-btn:hover { background: #3c3c3c; }
+body.dark .pagination-number {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .pagination-number.active {
+  background: #0066cc;
+  border-color: #0066cc;
+}
+body.dark .secondary-btn {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .secondary-btn:hover { background: #3c3c3c; }
+body.dark .settings-body { background: #252526; }
+body.dark .settings-header { border-bottom-color: #3c3c3c; }
+body.dark .settings-header h2 { color: #e0e0e0; }
+body.dark .settings-tabs { border-bottom-color: #3c3c3c; }
+body.dark .settings-tab { color: #999; }
+body.dark .settings-tab.active { color: #4da6ff; border-bottom-color: #4da6ff; }
+body.dark .settings-actions { border-top-color: #3c3c3c; }
+body.dark .settings-actions button {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .settings-actions button:hover { background: #3c3c3c; }
+body.dark .setting-item > label { color: #ccc; }
+body.dark .setting-item .desc { color: #888; }
+body.dark .setting-item select, body.dark .setting-item input[type="number"] {
+  background: #333;
+  border-color: #555;
+  color: #ccc;
+}
+body.dark .attachment-item { background: #333; }
+body.dark .attachment-item .name { color: #ccc; }
+body.dark .attachment-item .size { color: #888; }

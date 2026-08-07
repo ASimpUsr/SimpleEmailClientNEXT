@@ -1,4 +1,4 @@
-const Store = require('electron-store');
+const Store = require('electron-store').default;
 const { app } = require('electron');
 
 let store = null;
@@ -6,6 +6,7 @@ let store = null;
 const defaultConfig = {
   general: {
     language: 'system',     // system | zh-CN | en
+    theme: 'system',        // system | light | dark
     autoRefresh: true,
     refreshInterval: 300,   // 秒
     mailPageSize: 30,

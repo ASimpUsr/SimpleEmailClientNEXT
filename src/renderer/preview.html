@@ -5,14 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>邮件预览</title>
   <style>
-    body { margin: 0; padding: 16px; font-family: sans-serif; line-height: 1.6; background: #f7f8fb; }
+    body { margin: 0; padding: 16px; font-family: sans-serif; line-height: 1.6; background: #f7f8fb; color: #333; }
     .preview-header { margin-bottom: 16px; }
-    .preview-header h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    .preview-header h1 { margin: 0 0 8px; font-size: 1.4rem; color: #1a1a1a; }
     .meta { color: #555; font-size: 0.95rem; margin-bottom: 24px; }
     .meta div { margin-bottom: 4px; }
     .preview-body { background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; }
-    .preview-body iframe { width: 100%; height: calc(100vh - 180px); border: none; }
+    .preview-body iframe { width: 100%; height: calc(100vh - 260px); border: none; }
     .fallback { padding: 16px; color: #333; }
+    .attachments { padding: 12px 16px; background: #f5f5f5; border-top: 1px solid #eee; }
+    .attachments-title { font-weight: bold; margin-bottom: 8px; color: #333; }
+    .attachment-item { display: flex; align-items: center; padding: 8px 12px; background: #fff; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 6px; }
+    .attachment-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .attachment-item .size { color: #666; margin: 0 12px; font-size: 0.9em; }
+    .attachment-item .download-btn { padding: 4px 12px; background: #0078d4; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em; }
+    .attachment-item .download-btn:hover { background: #106ebe; }
+    .attachment-item .download-btn:disabled { background: #999; cursor: not-allowed; }
+    .context-menu {
+      position: fixed;
+      background: #fff;
+      border: 1px solid #ccc;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+      border-radius: 6px;
+      z-index: 2000;
+      min-width: 160px;
+      overflow: hidden;
+      display: none;
+    }
+    .context-menu .item {
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      color: #333;
+    }
+    .context-menu .item:hover { background: #f0f0f0; }
+    .context-menu .item.disabled { color: #999; cursor: default; }
   </style>
 </head>
 <body>
@@ -23,13 +50,61 @@
       <div><strong>时间：</strong><span id="previewDate"></span></div>
     </div>
   </div>
+  <div class="attachments" id="attachmentsArea" style="display: none;">
+    <div class="attachments-title">附件 (<span id="attachmentCount">0</span>)</div>
+    <div id="attachmentList"></div>
+  </div>
   <div class="preview-body" id="previewBody"></div>
   <script>
+    function formatSize(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       const bodyEl = document.getElementById('previewBody');
       const previewSubject = document.getElementById('previewSubject');
       const previewFrom = document.getElementById('previewFrom');
       const previewDate = document.getElementById('previewDate');
+
+      const menu = document.createElement('div');
+      menu.className = 'context-menu';
+      document.body.appendChild(menu);
+
+      function showMenu(x, y, items) {
+        menu.innerHTML = '';
+        items.forEach(it => {
+          const d = document.createElement('div');
+          d.className = 'item' + (it.disabled ? ' disabled' : '');
+          d.textContent = it.label;
+          if (!it.disabled) d.addEventListener('click', () => { it.click(); menu.style.display = 'none'; });
+          menu.appendChild(d);
+        });
+        
+        const menuWidth = 160;
+        const menuHeight = items.length * 32;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        
+        if (x + menuWidth > viewportWidth) x = viewportWidth - menuWidth - 10;
+        if (y + menuHeight > viewportHeight) y = viewportHeight - menuHeight - 10;
+        
+        menu.style.left = x + 'px'; 
+        menu.style.top = y + 'px'; 
+        menu.style.display = 'block';
+      }
+
+      document.addEventListener('click', () => { menu.style.display = 'none'; });
+      document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const items = [
+          { label: '全选', click: () => { window.getSelection().selectAllChildren(document.body); } }
+        ];
+        showMenu(e.clientX, e.clientY, items);
+      });
 
       window.secxAPI.onMailPreviewData(message => {
         if (!message) {
@@ -41,34 +116,68 @@
         previewFrom.textContent = message.from || '未知';
         previewDate.textContent = message.date || '';
 
+        const attachmentsArea = document.getElementById('attachmentsArea');
+        const attachmentList = document.getElementById('attachmentList');
+        const attachmentCount = document.getElementById('attachmentCount');
+        
+        if (message.attachments && message.attachments.length > 0) {
+          attachmentsArea.style.display = 'block';
+          attachmentCount.textContent = message.attachments.length;
+          attachmentList.innerHTML = '';
+          
+          message.attachments.forEach((att, index) => {
+            const item = document.createElement('div');
+            item.className = 'attachment-item';
+            
+            const sizeStr = formatSize(att.size || att.length || 0);
+            
+            item.innerHTML = `
+              <span class="name" title="${att.filename}">${att.filename}</span>
+              <span class="size">${sizeStr}</span>
+            `;
+            
+            const nameSpan = item.querySelector('.name');
+            nameSpan.style.cursor = 'pointer';
+            nameSpan.style.color = '#0066cc';
+            nameSpan.style.textDecoration = 'underline';
+            nameSpan.addEventListener('click', async () => {
+              nameSpan.textContent = '下载中...';
+              try {
+                const result = await window.secxAPI.downloadAttachment(att);
+                if (result === true) {
+                  nameSpan.textContent = '已下载';
+                } else if (result && result.error) {
+                  nameSpan.textContent = att.filename;
+                  alert('下载失败: ' + result.error);
+                } else {
+                  nameSpan.textContent = att.filename;
+                }
+              } catch (e) {
+                nameSpan.textContent = att.filename;
+                alert('下载失败: ' + e.message);
+              }
+              setTimeout(() => { nameSpan.textContent = att.filename; }, 2000);
+            });
+            
+            attachmentList.appendChild(item);
+          });
+        } else {
+          attachmentsArea.style.display = 'none';
+        }
+
         const content = message.html || message.text || '<p>无内容</p>';
         const iframe = document.createElement('iframe');
         iframe.sandbox = 'allow-same-origin';
         iframe.srcdoc = content;
         bodyEl.innerHTML = '';
         bodyEl.appendChild(iframe);
-        // 右键菜单：在浏览器打开、复制链接、复制选择、全选
-        const menu = document.createElement('div');
-        menu.className = 'context-menu';
-        menu.style.display = 'none';
-        document.body.appendChild(menu);
-
-        function showMenu(x, y, items) {
-          menu.innerHTML = '';
-          items.forEach(it => {
-            const d = document.createElement('div');
-            d.className = 'item' + (it.disabled ? ' disabled' : '');
-            d.textContent = it.label;
-            if (!it.disabled) d.addEventListener('click', () => { it.click(); menu.style.display = 'none'; });
-            menu.appendChild(d);
-          });
-          menu.style.left = x + 'px'; menu.style.top = y + 'px'; menu.style.display = 'block';
-        }
 
         iframe.addEventListener('load', () => {
           try {
             const doc = iframe.contentDocument;
-            doc.addEventListener('contextmenu', async (ev) => {
+            if (!doc) return;
+            
+            doc.addEventListener('contextmenu', (ev) => {
               ev.preventDefault();
               const anchor = ev.target.closest ? ev.target.closest('a') : null;
               const items = [];
@@ -79,14 +188,16 @@
               const hasSel = String(doc.getSelection()).trim().length > 0;
               items.push({ label: '复制', disabled: !hasSel, click: async () => { const s = String(doc.getSelection()); await window.secxAPI.clipboardWriteText(s); } });
               items.push({ label: '全选', click: () => { iframe.contentWindow.document.execCommand('selectAll'); } });
+              
               const rect = iframe.getBoundingClientRect();
-              showMenu(rect.left + ev.clientX, rect.top + ev.clientY, items);
+              const x = Math.min(rect.left + ev.clientX, window.innerWidth - 170);
+              const y = Math.min(rect.top + ev.clientY, window.innerHeight - 150);
+              showMenu(x, y, items);
             });
           } catch (e) {
-            // ignore
+            console.log('Context menu error:', e);
           }
         });
-        document.addEventListener('click', () => { menu.style.display = 'none'; });
       });
     });
   </script>

@@ -116,7 +116,12 @@ async function getMessage(account, uid, folder = 'INBOX') {
         date: parsed.date?.toLocaleString() || '',
         html: parsed.html || '',
         text: parsed.text || '',
-        attachments: parsed.attachments || []
+        attachments: (parsed.attachments || []).map(att => ({
+          filename: att.filename,
+          content: att.content ? att.content.toString('base64') : '',
+          contentType: att.contentType,
+          size: att.size
+        }))
       };
     } finally {
       lock.release();

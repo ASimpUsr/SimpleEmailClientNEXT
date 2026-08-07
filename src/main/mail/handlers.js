@@ -14,6 +14,16 @@ function getAccountById(id) {
   return config.accounts.find(a => a.id === id);
 }
 
+function decryptAccount(account) {
+  if (!account || account.type !== 'graph') return account;
+  const acc = { ...account };
+  if (getConfig().security.encryptCredentials) {
+    acc.accessToken = decrypt(account.accessToken);
+    acc.refreshToken = decrypt(account.refreshToken);
+  }
+  return acc;
+}
+
 function registerMailHandlers() {
   // 账户管理
   ipcMain.handle('mail:listAccounts', () => {
@@ -75,13 +85,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      // 解密 token
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.listFolders(acc);
+      return await graph.listFolders(decryptAccount(account));
     } else {
       return await imap.listFolders(account);
     }
@@ -93,12 +97,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.listMessages(acc, folder, page, pageSize);
+      return await graph.listMessages(decryptAccount(account), folder, page, pageSize);
     } else {
       return await imap.listMessages(account, folder, page, pageSize);
     }
@@ -110,12 +109,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.getMessage(acc, uid, folder);
+      return await graph.getMessage(decryptAccount(account), uid, folder);
     } else {
       return await imap.getMessage(account, uid, folder || 'INBOX');
     }
@@ -127,12 +121,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.sendMail(acc, mail);
+      return await graph.sendMail(decryptAccount(account), mail);
     } else {
       return await smtp.sendMail(account, mail);
     }
@@ -144,12 +133,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.deleteMessage(acc, uid);
+      return await graph.deleteMessage(decryptAccount(account), uid);
     } else {
       return await imap.deleteMessage(account, uid, folder || 'INBOX');
     }
@@ -164,30 +148,25 @@ function registerMailHandlers() {
       return await imap.moveMessage(account, uid, destination);
     }
     if (account.type === 'graph') {
-      const acc = { ...account };
-      if (getConfig().security.encryptCredentials) {
-        acc.accessToken = decrypt(account.accessToken);
-        acc.refreshToken = decrypt(account.refreshToken);
-      }
-      return await graph.moveMessage(acc, uid, destination);
+      return await graph.moveMessage(decryptAccount(account), uid, destination);
     }
     throw new Error('当前账户类型不支持移动邮件');
+  });
+
+  // 更新账户
+  ipcMain.handle('mail:updateAccount', async (_, id, updates) => {
+    const config = getConfig();
+    const index = config.accounts.findIndex(a => a.id === id);
+    if (index === -1) throw new Error('账户不存在');
+
+    if (updates.password && config.security.encryptCredentials) {
+      updates.password = encrypt(updates.password);
+    }
+
+    config.accounts[index] = { ...config.accounts[index], ...updates };
+    setConfig('accounts', config.accounts);
+    return true;
   });
 }
 
 module.exports = { registerMailHandlers };
-
-ipcMain.handle('mail:updateAccount', async (_, id, updates) => {
-  const config = getConfig();
-  const index = config.accounts.findIndex(a => a.id === id);
-  if (index === -1) throw new Error('账户不存在');
-
-  // 密码变更时重新加密
-  if (updates.password && config.security.encryptCredentials) {
-    updates.password = encrypt(updates.password);
-  }
-
-  config.accounts[index] = { ...config.accounts[index], ...updates };
-  setConfig('accounts', config.accounts);
-  return true;
-});
