@@ -22,10 +22,6 @@ A lightweight, cross-platform desktop email client built with Electron. Supports
 - **Dark Mode** - Follows system theme or manual preference
 - **Multi-language** - Supports English and Simplified Chinese
 
-## Screenshots
-
-> Add your screenshots here
-
 ## Download
 
 Get the latest release from [GitHub Releases](https://github.com/ASimpUsr/SimpleEmailClientX/releases)
