@@ -89,3 +89,13 @@ GPL-3.0 License - See [LICENSE](LICENSE) file for details.
 
 [ASimpUsr](https://github.com/ASimpUsr)
 
+---
+
+**Copyright © 2026** ***ASimpUsr***
+
+**License:** ***GPL-3.0***
+
+[Webside](https://asimpusr.github.io/SECNWebside/)
+|
+[Privacy Policy](https://asimpusr.github.io/SECNWebside/privacy.html)
+
