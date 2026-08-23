@@ -1,5 +1,5 @@
 {
-  "appName": "Simple Email Client X",
+  "appName": "Simple Email Client NEXT",
   "menu": {
     "inbox": "Inbox",
     "send": "Compose",
@@ -44,7 +44,12 @@
     "imapServer": "IMAP server",
     "imapPort": "IMAP port",
     "smtpServer": "SMTP server",
-    "smtpPort": "SMTP port"
+    "smtpPort": "SMTP port",
+    "quickLogin": "Quick Login",
+    "gmailLogin": "Sign in with Google",
+    "gmailHint": "Supports Gmail and Google Workspace accounts",
+    "microsoftHint": "Supports Outlook, Hotmail, Office 365 accounts",
+    "sslConnection": "SSL Connection"
   },
   "common": {
     "save": "Save",
@@ -54,7 +59,16 @@
     "loading": "Loading...",
     "noSender": "(No sender)",
     "noSubject": "(No subject)",
-    "noMessages": "No more emails"
+    "noMessages": "No more emails",
+    "search": "Search",
+    "clearSearch": "Clear Search",
+    "searchPlaceholder": "Search emails...",
+    "selectAll": "Select All",
+    "copy": "Copy",
+    "paste": "Paste",
+    "confirm": "Confirm",
+    "noContent": "No content",
+    "basedOn": "Built with Electron"
   },
   "mail": {
     "inbox": "Inbox",
@@ -70,9 +84,15 @@
     "addAttachment": "Add Attachment",
     "loadMore": "Load more",
     "move": "Move",
+    "moveTo": "Move email to",
+    "targetFolder": "Target folder",
     "reply": "Reply",
     "forward": "Forward",
     "star": "Star",
+    "unstar": "Unstar",
+    "sender": "From",
+    "time": "Date",
+    "attachmentsCount": "Attachments",
     "selectAccount": "Please select an account first",
     "noRecipient": "Please enter a recipient",
     "sendSuccess": "Sent successfully",
@@ -84,7 +104,13 @@
     "moveLoadFailed": "Failed to load folders",
     "downloadFailed": "Download failed",
     "detailFailed": "Failed to get email details",
-    "loginFailed": "Login failed"
+    "loginFailed": "Login failed",
+    "sending": "Sending...",
+    "downloading": "Downloading...",
+    "downloaded": "Downloaded",
+    "unknown": "Unknown",
+    "loadContentFailed": "Failed to load email content",
+    "previewFailed": "Failed to preview email"
   },
   "about": {
     "title": "About",
@@ -117,5 +143,33 @@
     "hiliteColorPrompt": "Enter background color (e.g. #ffff00 or yellow):",
     "linkPrompt": "Enter link URL:",
     "initFailed": "Editor initialization failed"
+  },
+  "context": {
+    "star": "☆ Star",
+    "unstar": "⭐ Unstar",
+    "delete": "Delete",
+    "previewNewWindow": "Preview in new window",
+    "preview": "Preview",
+    "move": "Move",
+    "deleteAccount": "Delete account",
+    "openInBrowser": "Open in browser",
+    "copyLink": "Copy link"
+  },
+  "confirm": {
+    "deleteMail": "Are you sure you want to delete this email?",
+    "deleteAccount": "Are you sure you want to delete this account?"
+  },
+  "login": {
+    "microsoftLogging": "Signing in with Microsoft...",
+    "gmailLogging": "Signing in with Google..."
+  },
+  "error": {
+    "loadFailed": "Load failed",
+    "previewFailed": "Failed to preview email"
+  },
+  "sidebar": {
+    "accounts": "Accounts",
+    "folders": "Folders",
+    "collapseExpand": "Collapse/Expand"
   }
 }

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, shell, clipboard, dialog } = require('electron');
 const path = require('path');
 const { initConfig, getConfig, setConfig } = require('./config');
 const { initI18n, t } = require('./i18n');
@@ -224,15 +224,10 @@ ipcMain.handle('open-external', async (_, url) => {
 });
 
 // 剪贴板操作
-const { clipboard } = require('electron');
 ipcMain.handle('clipboard:readText', () => clipboard.readText());
 ipcMain.handle('clipboard:writeText', (_, text) => clipboard.writeText(String(text || '')));
 
 // 文件对话框
-const { dialog } = require('electron');
-const fs = require('fs');
-const pathModule = require('path');
-
 ipcMain.handle('dialog:selectFiles', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile', 'multiSelections'],
@@ -276,10 +271,10 @@ ipcMain.handle('file:getInfo', async (_, filePath) => {
   try {
     const stats = fs.statSync(filePath);
     return {
-      name: pathModule.basename(filePath),
+      name: path.basename(filePath),
       path: filePath,
       size: stats.size,
-      ext: pathModule.extname(filePath).toLowerCase()
+      ext: path.extname(filePath).toLowerCase()
     };
   } catch (e) {
     return null;
@@ -289,7 +284,7 @@ ipcMain.handle('file:getInfo', async (_, filePath) => {
 ipcMain.handle('attachment:download', async (_, attachment) => {
   const downloadsPath = app.getPath('downloads');
   const result = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: pathModule.join(downloadsPath, attachment.filename),
+    defaultPath: path.join(downloadsPath, attachment.filename),
     filters: [
       { name: '所有文件', extensions: ['*'] }
     ]

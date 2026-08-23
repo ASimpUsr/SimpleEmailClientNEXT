@@ -1,4 +1,4 @@
-# Simple Email Client X
+# Simple Email Client NEXT
 
 [![Electron](https://img.shields.io/badge/Electron-43.3.0-47848F?style=flat&logo=electron)](https://www.electronjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat&logo=node.js)](https://nodejs.org/)
@@ -18,9 +18,11 @@ A lightweight, cross-platform desktop email client built with Electron. Supports
 - **Standalone Preview Window** - Double-click to open a dedicated preview window
 - **Message Management** - Move messages between folders, delete messages
 - **Send Emails** - Compose and send emails with attachments
+- **Rich Text Editor** - Bold, italic, lists, colors, links, and more
 - **Attachment Handling** - Preview and download attachments
 - **Dark Mode** - Follows system theme or manual preference
 - **Multi-language** - Supports English and Simplified Chinese
+- **MailTo Protocol** - Register to open mailto links directly in the app
 
 ## Download
 
@@ -50,11 +52,12 @@ npm run build:portable
 ## Configuration
 
 Settings can be configured in the app:
-- Language selection
-- Theme (System/Light/Dark)
+- Language selection (System / English / 简体中文)
+- Theme (System / Light / Dark)
 - Auto-refresh interval
 - Mail page size
-- Security options (credential encryption, sandbox settings)
+- Security options (credential encryption, sandbox settings, DevTools)
+- MailTo protocol registration
 
 ## Security
 

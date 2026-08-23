@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simple Email Client X</title>
+  <title>Simple Email Client NEXT</title>
   <link rel="stylesheet" href="css/main.css">
   <script src="../../node_modules/squire-rte/dist/squire.js"></script>
 </head>
@@ -12,17 +12,17 @@
     <!-- 左侧边栏 -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <h2 id="appTitle">Simple Email Client X</h2>
+        <h2 id="appTitle">Simple Email Client NEXT</h2>
       </div>
       
       <div class="account-section">
         <div class="section-header">
-          <span data-i18n="menu.accounts">
+          <span>
             <img src="assets/account.svg" alt="" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;">
-            账户
+            <span data-i18n="sidebar.accounts">账户</span>
           </span>
           <div style="display:flex;gap:4px;">
-            <button id="btnToggleAccounts" class="icon-btn" title="收缩/展开">
+            <button id="btnToggleAccounts" class="icon-btn" data-i18n-title="sidebar.collapseExpand" title="收缩/展开">
               <img src="assets/expand.svg" alt="" style="width:16px;height:16px;">
             </button>
             <button id="btnAddAccount" class="icon-btn" title="添加账户" data-i18n-title="account.add">
@@ -35,9 +35,9 @@
 
       <div class="folder-section">
         <div class="section-header">
-          <span data-i18n="mail.inbox">
+          <span>
             <img src="assets/folder.svg" alt="" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;">
-            文件夹
+            <span data-i18n="sidebar.folders">文件夹</span>
           </span>
         </div>
         <ul id="folderTree" class="folder-tree"></ul>
@@ -64,12 +64,12 @@
         </button>
         <div class="spacer"></div>
         <div class="search-box" id="searchBox" style="display:none;">
-          <input type="text" id="searchInput" class="search-input" placeholder="搜索邮件...">
-          <button id="btnClearSearch" class="icon-btn" title="清除搜索">
+          <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="common.searchPlaceholder" placeholder="搜索邮件...">
+          <button id="btnClearSearch" class="icon-btn" data-i18n-title="common.clearSearch" title="清除搜索">
             <img src="assets/close.svg" alt="" style="width:14px;height:14px;">
           </button>
         </div>
-        <button id="btnToggleSearch" class="icon-btn" title="搜索">
+        <button id="btnToggleSearch" class="icon-btn" data-i18n-title="common.search" title="搜索">
           <img src="assets/search.svg" alt="" style="width:20px;height:20px;">
         </button>
         <span id="currentFolderName"></span>
@@ -108,8 +108,8 @@
         </button>
       </div>
       <div class="mail-meta">
-        <div><strong>发件人：</strong><span id="mailFrom"></span></div>
-        <div><strong>时间：</strong><span id="mailDate"></span></div>
+        <div><strong data-i18n="mail.sender">发件人：</strong><span id="mailFrom"></span></div>
+        <div><strong data-i18n="mail.time">时间：</strong><span id="mailDate"></span></div>
       </div>
       <div id="mailContent" class="mail-content"></div>
     </section>
@@ -232,7 +232,7 @@
       </div>
       <div class="modal-actions">
         <button id="btnCancelMove" data-i18n="common.cancel">取消</button>
-        <button id="btnConfirmMove" class="primary-btn">确定</button>
+        <button id="btnConfirmMove" class="primary-btn" data-i18n="common.confirm">确定</button>
       </div>
     </div>
   </div>
@@ -243,7 +243,7 @@
       <button class="modal-close account-modal-close" id="btnCloseAccountModal">&times;</button>
       <h3 data-i18n="account.add">添加账户</h3>
       <div class="account-tabs">
-        <button class="tab-btn active" data-tab="quick">快捷登录</button>
+        <button class="tab-btn active" data-tab="quick" data-i18n="account.quickLogin">快捷登录</button>
         <button class="tab-btn" data-tab="custom" data-i18n="account.customConfig">自定义 SMTP/IMAP</button>
       </div>
       
@@ -251,16 +251,16 @@
         <div id="gmailLoginArea">
           <button id="btnGmailLogin" class="primary-btn full-width" style="margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
             <img src="assets/gmail.svg" alt="" style="width:20px;height:20px;">
-            使用 Google 账户登录
+            <span data-i18n="account.gmailLogin">使用 Google 账户登录</span>
           </button>
-          <p class="hint">支持 Gmail 和 Google Workspace 账户</p>
+          <p class="hint" data-i18n="account.gmailHint">支持 Gmail 和 Google Workspace 账户</p>
         </div>
         <div id="microsoftLoginArea">
           <button id="btnMicrosoftLogin" class="primary-btn full-width" style="margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
             <img src="assets/ms.svg" alt="" style="width:20px;height:20px;">
-            使用 Microsoft 登录
+            <span data-i18n="account.microsoftLogin">使用 Microsoft 登录</span>
           </button>
-          <p class="hint">支持 Outlook、Hotmail、Office 365 账户</p>
+          <p class="hint" data-i18n="account.microsoftHint">支持 Outlook、Hotmail、Office 365 账户</p>
         </div>
       </div>
 
@@ -274,7 +274,10 @@
           <input type="password" id="inputPassword">
         </div>
         <div class="form-group">
-          <label><input type="checkbox" id="inputUseSSL" checked> SSL 连接</label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="inputUseSSL" checked>
+            <span data-i18n="account.sslConnection">SSL 连接</span>
+          </label>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -389,7 +392,7 @@
         <div class="attachment-list" id="attachmentList"></div>
         <button id="btnAddAttachment" class="secondary-btn" data-i18n="mail.addAttachment" style="display:flex;align-items:center;gap:6px;">
           <img src="assets/attach.svg" alt="" style="width:16px;height:16px;">
-          添加附件
+          <span data-i18n="mail.addAttachment">添加附件</span>
         </button>
       </div>
       <div class="modal-actions">
@@ -405,11 +408,11 @@
   <!-- 关于弹窗 -->
   <div id="aboutModal" class="modal hidden">
     <div class="modal-content">
-      <h3>Simple Email Client X</h3>
-      <p>版本：<span id="aboutVersion"></span></p>
-      <p>许可证：GPL-3.0</p>
-      <p>作者：ASimpUsr</p>
-      <p>基于 Electron 构建</p>
+      <h3>Simple Email Client NEXT</h3>
+      <p><span data-i18n="about.version">版本</span>：<span id="aboutVersion"></span></p>
+      <p><span data-i18n="about.license">许可证</span>：GPL-3.0</p>
+      <p><span data-i18n="about.author">作者</span>：ASimpUsr</p>
+      <p data-i18n="common.basedOn">基于 Electron 构建</p>
       <button id="btnCloseAbout" data-i18n="common.close">关闭</button>
     </div>
   </div>

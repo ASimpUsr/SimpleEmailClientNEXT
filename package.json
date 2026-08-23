@@ -1,5 +1,5 @@
 {
-  "name": "simple-email-client-x",
+  "name": "simple-email-client-next",
   "version": "1.1.0",
   "description": "A lightweight cross-platform email client built with Electron",
   "main": "src/main/main.js",
@@ -31,8 +31,8 @@
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "com.asimpusr.simpleemailclientx",
-    "productName": "Simple Email Client X",
+    "appId": "com.asimpusr.simpleemailclientnext",
+    "productName": "Simple Email Client NEXT",
     "directories": {
       "output": "dist"
     },
@@ -58,7 +58,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Simple Email Client X"
+      "shortcutName": "Simple Email Client NEXT"
     },
     "portable": {
       "artifactName": "${productName}-${version}-portable.exe"

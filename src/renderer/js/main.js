@@ -157,18 +157,18 @@ document.addEventListener('contextmenu', async (e) => {
     e.preventDefault();
     const isStarred = starredMessages.has(currentMailUid);
     const items = [
-      { label: isStarred ? '⭐ 取消星标' : '☆ 星标', click: () => {
+      { label: isStarred ? (await window.secxAPI.t('context.unstar')) : (await window.secxAPI.t('context.star')), click: () => {
         toggleStar(currentMailUid);
       }},
-      { label: '删除', click: async () => {
-        if (!confirm('确定删除这封邮件？')) return;
+      { label: await window.secxAPI.t('context.delete'), click: async () => {
+        if (!confirm(await window.secxAPI.t('confirm.deleteMail'))) return;
         try {
           await window.secxAPI.mail.deleteMessage(currentAccountId, currentMailUid);
           removeMessageFromList(currentMailUid);
           document.getElementById('mailContent').innerHTML = '';
         } catch (err) { alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + err.message); }
       }},
-      { label: '在新窗口预览', click: async () => {
+      { label: await window.secxAPI.t('context.previewNewWindow'), click: async () => {
         const detail = await window.secxAPI.mail.getMessage(currentAccountId, currentMailUid, currentFolder);
         if (detail) window.secxAPI.openPreview(detail);
       }}
@@ -184,22 +184,22 @@ document.addEventListener('contextmenu', async (e) => {
     document.querySelectorAll('.mail-item').forEach(m => m.classList.remove('active'));
     mailItem.classList.add('active');
     const items = [
-      { label: isStarred ? '⭐ 取消星标' : '☆ 星标', click: () => {
+      { label: isStarred ? (await window.secxAPI.t('context.unstar')) : (await window.secxAPI.t('context.star')), click: () => {
         toggleStar(uid);
       }},
-      { label: '预览', click: async () => {
+      { label: await window.secxAPI.t('context.preview'), click: async () => {
         const detail = await window.secxAPI.mail.getMessage(currentAccountId, uid, currentFolder);
         if (detail) window.secxAPI.openPreview(detail);
       }},
-      { label: '删除', click: async () => {
-        if (!confirm('确定删除这封邮件？')) return;
+      { label: await window.secxAPI.t('context.delete'), click: async () => {
+        if (!confirm(await window.secxAPI.t('confirm.deleteMail'))) return;
         try {
           await window.secxAPI.mail.deleteMessage(currentAccountId, uid);
           removeMessageFromList(uid);
           document.getElementById('mailContent').innerHTML = '';
         } catch (err) { alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + err.message); }
       }},
-      { label: '移动', click: () => {
+      { label: await window.secxAPI.t('context.move'), click: () => {
         const folders = document.getElementById('folderTree');
         if (!folders) return;
         const moveItems = [];
@@ -227,8 +227,8 @@ document.addEventListener('contextmenu', async (e) => {
     e.preventDefault();
     const accountId = accountItem.dataset.id;
     const items = [
-      { label: '删除账户', click: async () => {
-        if (!confirm('确定删除此账户？')) return;
+      { label: await window.secxAPI.t('context.deleteAccount'), click: async () => {
+        if (!confirm(await window.secxAPI.t('confirm.deleteAccount'))) return;
         try {
           await window.secxAPI.mail.removeAccount(accountId);
           await loadAccounts();
@@ -244,12 +244,12 @@ document.addEventListener('contextmenu', async (e) => {
   const items = [];
   
   if (anchor && anchor.href) {
-    items.push({ label: '在浏览器中打开', click: () => openExternalLink(anchor.href) });
-    items.push({ label: '复制链接', click: () => copyToClipboard(anchor.href) });
+    items.push({ label: await window.secxAPI.t('context.openInBrowser'), click: () => openExternalLink(anchor.href) });
+    items.push({ label: await window.secxAPI.t('context.copyLink'), click: () => copyToClipboard(anchor.href) });
   }
-  items.push({ label: '复制', disabled: !hasSelection, click: async () => { const s = String(window.getSelection()); await copyToClipboard(s); } });
-  items.push({ label: '粘贴', click: pasteFromClipboardIntoActive });
-  items.push({ label: '全选', click: () => document.execCommand('selectAll') });
+  items.push({ label: await window.secxAPI.t('common.copy'), disabled: !hasSelection, click: async () => { const s = String(window.getSelection()); await copyToClipboard(s); } });
+  items.push({ label: await window.secxAPI.t('common.paste'), click: pasteFromClipboardIntoActive });
+  items.push({ label: await window.secxAPI.t('common.selectAll'), click: () => document.execCommand('selectAll') });
 
   e.preventDefault();
   showContextMenuAt(appContextMenu, e.clientX, e.clientY, items);
@@ -382,7 +382,7 @@ let loginCancelled = false;
     const gmailOriginal = gmailArea.innerHTML;
     
     loginCancelled = false;
-    area.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>正在使用 Microsoft 登录...</span><button id="btnCancelMicrosoft" class="secondary-btn" style="margin-left:auto;">取消</button></div>';
+    area.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>${await window.secxAPI.t('login.microsoftLogging')}</span><button id="btnCancelMicrosoft" class="secondary-btn" style="margin-left:auto;">${await window.secxAPI.t('common.cancel')}</button></div>`;
     gmailArea.style.visibility = 'hidden';
     customTab.style.visibility = 'hidden';
     
@@ -414,7 +414,7 @@ let loginCancelled = false;
     const microsoftOriginal = microsoftArea.innerHTML;
     
     loginCancelled = false;
-    area.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>正在使用 Google 登录...</span><button id="btnCancelGmail" class="secondary-btn" style="margin-left:auto;">取消</button></div>';
+    area.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>${await window.secxAPI.t('login.gmailLogging')}</span><button id="btnCancelGmail" class="secondary-btn" style="margin-left:auto;">${await window.secxAPI.t('common.cancel')}</button></div>`;
     microsoftArea.style.visibility = 'hidden';
     customTab.style.visibility = 'hidden';
     
@@ -537,7 +537,7 @@ let loginCancelled = false;
     return editor;
   }
 
-  document.getElementById('btnCompose').addEventListener('click', () => {
+  document.getElementById('btnCompose').addEventListener('click', async () => {
     pendingAttachments = [];
     renderAttachments();
     document.getElementById('composeTo').value = '';
@@ -694,7 +694,7 @@ let loginCancelled = false;
     const btn = document.getElementById('btnSendMail');
     const btnOriginalHTML = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '发送中...';
+    btn.innerHTML = await window.secxAPI.t('mail.sending');
     
     const mail = {
       to: to,
@@ -731,7 +731,7 @@ let loginCancelled = false;
     const selected = document.querySelector('.mail-item.active');
     if (!selected) return;
     const uid = selected.dataset.uid;
-    if (!confirm('确定删除这封邮件？')) return;
+    if (!confirm(await window.secxAPI.t('confirm.deleteMail'))) return;
     try {
       await window.secxAPI.mail.deleteMessage(currentAccountId, uid);
       removeMessageFromList(uid);
@@ -1040,7 +1040,7 @@ async function goToPage(pageNumber) {
 
     renderMessages(messages);
   } catch (e) {
-    list.innerHTML = `<div style="padding:20px;color:#d13438;">加载失败：${e.message}</div>`;
+    list.innerHTML = `<div style="padding:20px;color:#d13438;">${await window.secxAPI.t('error.loadFailed')}：${e.message}</div>`;
   } finally {
     isLoadingPage = false;
     renderPagination();
@@ -1154,7 +1154,7 @@ async function loadMessageDetail(uid) {
 
     let attachmentsHtml = '';
     if (msg.attachments && msg.attachments.length > 0) {
-      attachmentsHtml = '<div class="attachments" style="margin-bottom:12px;"><strong>附件：</strong><ul style="list-style:none;padding:0;margin:4px 0;">';
+      attachmentsHtml = `<div class="attachments" style="margin-bottom:12px;"><strong>${await window.secxAPI.t('mail.attachmentsCount')}：</strong><ul style="list-style:none;padding:0;margin:4px 0;">`;
       msg.attachments.forEach((att, idx) => {
         attachmentsHtml += `<li style="padding:4px 0;"><a href="#" class="attachment-link" data-index="${idx}" onclick="return false;" style="color:#0066cc;cursor:pointer;text-decoration:underline;">📎 ${escapeHtml(att.filename)} (${formatSize(att.size)})</a></li>`;
       });
@@ -1171,7 +1171,7 @@ async function loadMessageDetail(uid) {
       iframe.addEventListener('contextmenu', e => e.preventDefault());
     }
 
-    const body = msg.html || msg.text || '<p>无内容</p>';
+    const body = msg.html || msg.text || `<p>${await window.secxAPI.t('common.noContent')}</p>`;
     const isDark = document.body.classList.contains('dark');
     const bgColor = isDark ? '#1e1e20' : '#fff';
     const textColor = isDark ? '#e0e0e0' : '#333';
@@ -1186,7 +1186,7 @@ async function loadMessageDetail(uid) {
     contentEl.innerHTML = attachmentsHtml;
     contentEl.appendChild(iframe);
   } catch (e) {
-    document.getElementById('mailContent').innerHTML = `<div style="padding:20px;color:#d13438;">无法预览邮件：${e.message}</div>`;
+    document.getElementById('mailContent').innerHTML = `<div style="padding:20px;color:#d13438;">${await window.secxAPI.t('error.previewFailed')}：${e.message}</div>`;
   }
 }
 
@@ -1206,11 +1206,11 @@ function setupAttachmentDownload() {
     if (!att) return;
     
     const originalText = link.textContent;
-    link.textContent = '下载中...';
+    link.textContent = await window.secxAPI.t('mail.downloading');
     try {
       const result = await window.secxAPI.downloadAttachment(att);
       if (result === true) {
-        link.textContent = '✅ 已下载';
+        link.textContent = await window.secxAPI.t('mail.downloaded');
       } else if (result && result.error) {
         link.textContent = originalText;
         alert((await window.secxAPI.t('mail.downloadFailed')) + ': ' + result.error);
