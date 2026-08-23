@@ -2,7 +2,7 @@ const { Client } = require('@microsoft/microsoft-graph-client');
 const { shell, BrowserWindow } = require('electron');
 const { getConfig } = require('../config');
 
-const CLIENT_ID = '7fb58687-b9e5-49e4-835b-30205891e533'; // 用户需自行在 Azure 注册应用
+const CLIENT_ID = '7fb58687-b9e5-49e4-835b-30205891e533';
 const REDIRECT_URI = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
 const SCOPES = ['Mail.Read', 'Mail.Send', 'Mail.ReadWrite', 'offline_access'];
 
@@ -176,9 +176,68 @@ async function listMessages(account, folderId, page = 1, pageSize = 30) {
   }));
 }
 
+async function searchMessages(account, folderId, searchQuery, page = 1, pageSize = 30) {
+  const client = createClient(account);
+  const offset = Math.max(0, (page - 1) * pageSize);
+  const query = client
+    .api(`/me/mailFolders/${folderId}/messages`)
+    .search(searchQuery)
+    .orderby('receivedDateTime desc')
+    .top(pageSize);
+
+  if (offset > 0) {
+    query.skip(offset);
+  }
+
+  const result = await query.get();
+  
+  return result.value.map(m => ({
+    uid: m.id,
+    subject: m.subject,
+    from: m.from?.emailAddress?.address || '',
+    date: new Date(m.receivedDateTime).toLocaleString()
+  }));
+}
+
 async function getMessage(account, messageId, folderId) {
   const client = createClient(account);
   const rawId = messageId || '';
+  
+  // 如果没有 messageId，获取最近的邮件
+  if (!rawId) {
+    const result = await client
+      .api('/me/messages')
+      .select('id,subject,from,receivedDateTime,body')
+      .orderby('receivedDateTime desc')
+      .top(1)
+      .get();
+    
+    if (result.value && result.value.length > 0) {
+      const first = result.value[0];
+      let attachments = [];
+      try {
+        const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
+        attachments = attResult.value || [];
+      } catch (err) {}
+      
+      return {
+        uid: first.id,
+        subject: first.subject,
+        from: first.from?.emailAddress?.address || '',
+        date: new Date(first.receivedDateTime).toLocaleString(),
+        html: first.body?.contentType === 'html' ? first.body.content : '',
+        text: first.body?.contentType === 'text' ? first.body.content : '',
+        attachments: attachments.map(att => ({
+          filename: att.name,
+          content: att.contentBytes,
+          contentType: att.contentType,
+          size: att.size
+        }))
+      };
+    }
+    throw new Error('无法获取邮件详情');
+  }
+  
   const candidates = [];
   if (rawId) {
     candidates.push(rawId);
@@ -230,38 +289,37 @@ async function getMessage(account, messageId, folderId) {
     }
   }
 
-  if (rawId) {
-    try {
-      const result = await client
-        .api('/me/messages')
-        .select('id,subject,from,receivedDateTime,body')
-        .top(5)
-        .get();
-      const first = result.value?.find(item => item.id === rawId || item.id === encodeURIComponent(rawId));
-      if (first) {
-        let attachments = [];
-        try {
-          const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
-          attachments = attResult.value || [];
-        } catch (err) {}
-        return {
-          uid: first.id,
-          subject: first.subject,
-          from: first.from?.emailAddress?.address || '',
-          date: new Date(first.receivedDateTime).toLocaleString(),
-          html: first.body?.contentType === 'html' ? first.body.content : '',
-          text: first.body?.contentType === 'text' ? first.body.content : '',
-          attachments: attachments.map(att => ({
-            filename: att.name,
-            content: att.contentBytes,
-            contentType: att.contentType,
-            size: att.size
-          }))
-        };
-      }
-    } catch (err) {
-      console.warn('Graph fallback lookup failed', err);
+  // 兜底：查找匹配 ID 的邮件
+  try {
+    const result = await client
+      .api('/me/messages')
+      .select('id,subject,from,receivedDateTime,body')
+      .top(5)
+      .get();
+    const first = result.value?.find(item => item.id === rawId || item.id === encodeURIComponent(rawId));
+    if (first) {
+      let attachments = [];
+      try {
+        const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
+        attachments = attResult.value || [];
+      } catch (err) {}
+      return {
+        uid: first.id,
+        subject: first.subject,
+        from: first.from?.emailAddress?.address || '',
+        date: new Date(first.receivedDateTime).toLocaleString(),
+        html: first.body?.contentType === 'html' ? first.body.content : '',
+        text: first.body?.contentType === 'text' ? first.body.content : '',
+        attachments: attachments.map(att => ({
+          filename: att.name,
+          content: att.contentBytes,
+          contentType: att.contentType,
+          size: att.size
+        }))
+      };
     }
+  } catch (err) {
+    console.warn('Graph fallback lookup failed', err);
   }
 
   throw new Error('无法获取邮件详情');
@@ -273,7 +331,7 @@ async function sendMail(account, mail) {
     message: {
       subject: mail.subject,
       body: {
-        contentType: 'text',
+        contentType: 'HTML',
         content: mail.body
       },
       toRecipients: [
@@ -338,6 +396,7 @@ module.exports = {
   startMicrosoftLogin,
   listFolders,
   listMessages,
+  searchMessages,
   getMessage,
   sendMail,
   deleteMessage,

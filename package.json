@@ -13,12 +13,18 @@
     "build:setup": "electron-builder --win nsis"
   },
   "dependencies": {
+    "@google-cloud/local-auth": "^3.0.1",
     "@microsoft/microsoft-graph-client": "^3.0.7",
+    "domhandler": "^6.0.1",
     "electron-store": "^11.0.2",
+    "gaxios": "^7.3.1",
+    "googleapis": "^174.0.1",
     "i18next": "^26.3.6",
     "imapflow": "^1.0.187",
-    "mailparser": "^3.9.14",
-    "nodemailer": "^9.0.3"
+    "mailparser": "^3.9.8",
+    "nodemailer": "^9.0.3",
+    "squire-rte": "^2.4.8",
+    "uuid": "^14.0.1"
   },
   "devDependencies": {
     "electron": "^43.3.0",
@@ -75,5 +81,9 @@
       "smartUnpack": true
     },
     "extraResources": []
+  },
+  "overrides": {
+    "uuid": "^14.0.1",
+    "deepmerge-ts": "^8.0.0"
   }
 }

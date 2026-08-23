@@ -40,6 +40,20 @@
     }
     .context-menu .item:hover { background: #f0f0f0; }
     .context-menu .item.disabled { color: #999; cursor: default; }
+    body.dark { background: #1e1e20; color: #e0e0e0; }
+    body.dark .preview-header h1 { color: #e0e0e0; }
+    body.dark .meta { color: #bbb; }
+    body.dark .preview-body { background: #1e1e20; border-color: #333; }
+    body.dark .fallback { color: #ccc; }
+    body.dark .attachments { background: #252528; border-top-color: #333; }
+    body.dark .attachments-title { color: #ccc; }
+    body.dark .attachment-item { background: #2a2a2d; border-color: #444; }
+    body.dark .attachment-item .name { color: #7bb8ff; }
+    body.dark .attachment-item .size { color: #999; }
+    body.dark .context-menu { background: #2a2a2d; border-color: #444; }
+    body.dark .context-menu .item { color: #bbb; }
+    body.dark .context-menu .item:hover { background: #333; }
+    body.dark .context-menu .item.disabled { color: #666; }
   </style>
 </head>
 <body>
@@ -69,6 +83,12 @@
       const previewSubject = document.getElementById('previewSubject');
       const previewFrom = document.getElementById('previewFrom');
       const previewDate = document.getElementById('previewDate');
+
+      window.secxAPI.getConfig().then(config => {
+        const theme = config.general?.theme || 'system';
+        const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.body.classList.toggle('dark', isDark);
+      });
 
       const menu = document.createElement('div');
       menu.className = 'context-menu';

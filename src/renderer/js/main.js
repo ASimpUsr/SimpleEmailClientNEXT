@@ -2,8 +2,9 @@ let currentAccountId = null;
 let currentFolder = 'INBOX';
 let currentMessages = [];
 let currentPage = 1;
-let hasMore = true;
+let currentMailUid = null;
 let currentPageSize = 50;
+let hasMore = true;
 let pageCache = new Map();
 let knownMaxPage = 1;
 let isLoadingPage = false;
@@ -11,6 +12,9 @@ let selectedMessage = null;
 let refreshTimer = null;
 let currentTheme = 'system';
 let pendingAttachments = [];
+let searchQuery = '';
+let starredMessages = new Set();
+let squireEditor = null;
 
 // 缓存常用 DOM 元素
 const domCache = {};
@@ -20,6 +24,42 @@ function $(id) {
     domCache[id] = document.getElementById(id);
   }
   return domCache[id];
+}
+
+// 加载星标
+async function loadStarred() {
+  const stored = await window.secxAPI.getConfig();
+  const arr = stored.general?.starredMessages;
+  starredMessages = new Set(arr || []);
+}
+
+async function saveStarred() {
+  await window.secxAPI.setConfig('general.starredMessages', [...starredMessages]);
+}
+
+function toggleStar(uid) {
+  if (starredMessages.has(uid)) {
+    starredMessages.delete(uid);
+  } else {
+    starredMessages.add(uid);
+  }
+  saveStarred();
+  updateStarIcon();
+  const selected = document.querySelector('.mail-item.active');
+  if (selected && selected.dataset.uid === uid) {
+    selected.classList.toggle('starred', starredMessages.has(uid));
+  }
+}
+
+function updateStarIcon() {
+  const icon = document.getElementById('starIcon');
+  if (!icon) return;
+  const uid = currentMailUid;
+  if (uid && starredMessages.has(uid)) {
+    icon.src = 'assets/star-filled.svg';
+  } else {
+    icon.src = 'assets/star.svg';
+  }
 }
 
 function createContextMenu() {
@@ -111,13 +151,42 @@ document.addEventListener('contextmenu', async (e) => {
   
   const mailItem = target.closest && target.closest('.mail-item');
   const accountItem = target.closest && target.closest('.account-item');
+  const mailContent = target.closest && target.closest('#mailContent');
+  
+  if (mailContent && currentMailUid) {
+    e.preventDefault();
+    const isStarred = starredMessages.has(currentMailUid);
+    const items = [
+      { label: isStarred ? '⭐ 取消星标' : '☆ 星标', click: () => {
+        toggleStar(currentMailUid);
+      }},
+      { label: '删除', click: async () => {
+        if (!confirm('确定删除这封邮件？')) return;
+        try {
+          await window.secxAPI.mail.deleteMessage(currentAccountId, currentMailUid);
+          removeMessageFromList(currentMailUid);
+          document.getElementById('mailContent').innerHTML = '';
+        } catch (err) { alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + err.message); }
+      }},
+      { label: '在新窗口预览', click: async () => {
+        const detail = await window.secxAPI.mail.getMessage(currentAccountId, currentMailUid, currentFolder);
+        if (detail) window.secxAPI.openPreview(detail);
+      }}
+    ];
+    showContextMenuAt(appContextMenu, e.clientX, e.clientY, items);
+    return;
+  }
   
   if (mailItem) {
     e.preventDefault();
     const uid = mailItem.dataset.uid;
+    const isStarred = starredMessages.has(uid);
     document.querySelectorAll('.mail-item').forEach(m => m.classList.remove('active'));
     mailItem.classList.add('active');
     const items = [
+      { label: isStarred ? '⭐ 取消星标' : '☆ 星标', click: () => {
+        toggleStar(uid);
+      }},
       { label: '预览', click: async () => {
         const detail = await window.secxAPI.mail.getMessage(currentAccountId, uid, currentFolder);
         if (detail) window.secxAPI.openPreview(detail);
@@ -126,9 +195,9 @@ document.addEventListener('contextmenu', async (e) => {
         if (!confirm('确定删除这封邮件？')) return;
         try {
           await window.secxAPI.mail.deleteMessage(currentAccountId, uid);
-          await loadMessages();
+          removeMessageFromList(uid);
           document.getElementById('mailContent').innerHTML = '';
-        } catch (err) { alert('删除失败：' + err.message); }
+        } catch (err) { alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + err.message); }
       }},
       { label: '移动', click: () => {
         const folders = document.getElementById('folderTree');
@@ -140,8 +209,8 @@ document.addEventListener('contextmenu', async (e) => {
             moveItems.push({ label: f.textContent.trim(), click: async () => {
               try {
                 await window.secxAPI.mail.moveMessage(currentAccountId, uid, fname);
-                await loadMessages();
-              } catch (err) { alert('移动失败：' + err.message); }
+                removeMessageFromList(uid);
+              } catch (err) { alert((await window.secxAPI.t('mail.moveFailed')) + '：' + err.message); }
             }});
           }
         });
@@ -163,7 +232,7 @@ document.addEventListener('contextmenu', async (e) => {
         try {
           await window.secxAPI.mail.removeAccount(accountId);
           await loadAccounts();
-        } catch (err) { alert('删除失败：' + err.message); }
+        } catch (err) { alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + err.message); }
       }}
     ];
     showContextMenuAt(appContextMenu, e.clientX, e.clientY, items);
@@ -191,17 +260,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   currentPageSize = config.general.mailPageSize || 50;
   currentTheme = config.general.theme || 'system';
   
+  await loadStarred();
   applyTheme(currentTheme);
   await applyI18n();
   await loadAccounts();
   bindEvents();
   loadSettingsValues();
+  setupAttachmentDownload();
   
   window.secxAPI.onI18nChanged(() => applyI18n());
   window.secxAPI.onThemeChanged(async () => {
     const cfg = await window.secxAPI.getConfig();
     currentTheme = cfg.general.theme || 'system';
     applyTheme(currentTheme);
+    if (currentMailUid) {
+      loadMessageDetail(currentMailUid);
+    }
   });
   window.secxAPI.onSettingsShow(() => {
     document.getElementById('settingsPanel').classList.remove('hidden');
@@ -259,6 +333,21 @@ function loadSettingsValues() {
 }
 
 function bindEvents() {
+  // 账户栏收缩/展开
+  let accountsExpanded = true;
+  document.getElementById('btnToggleAccounts').addEventListener('click', () => {
+    accountsExpanded = !accountsExpanded;
+    const list = document.getElementById('accountList');
+    const icon = document.querySelector('#btnToggleAccounts img');
+    if (accountsExpanded) {
+      list.style.display = '';
+      icon.style.transform = 'rotate(0deg)';
+    } else {
+      list.style.display = 'none';
+      icon.style.transform = 'rotate(-90deg)';
+    }
+  });
+
   document.getElementById('btnAddAccount').addEventListener('click', () => {
     document.getElementById('accountModal').classList.remove('hidden');
   });
@@ -276,17 +365,81 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('btnMicrosoftLogin').addEventListener('click', async () => {
+let loginCancelled = false;
+
+  // 使用事件委托处理取消按钮
+  document.getElementById('tabQuick').addEventListener('click', (e) => {
+    if (e.target.id === 'btnCancelMicrosoft' || e.target.id === 'btnCancelGmail') {
+      loginCancelled = true;
+    }
+  });
+
+  async function handleMicrosoftLogin() {
+    const area = document.getElementById('microsoftLoginArea');
+    const gmailArea = document.getElementById('gmailLoginArea');
+    const customTab = document.getElementById('tabCustom');
+    const originalContent = area.innerHTML;
+    const gmailOriginal = gmailArea.innerHTML;
+    
+    loginCancelled = false;
+    area.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>正在使用 Microsoft 登录...</span><button id="btnCancelMicrosoft" class="secondary-btn" style="margin-left:auto;">取消</button></div>';
+    gmailArea.style.visibility = 'hidden';
+    customTab.style.visibility = 'hidden';
+    
     try {
       const result = await window.secxAPI.mail.startMicrosoftLogin();
+      if (loginCancelled) {
+        document.getElementById('accountModal').classList.add('hidden');
+        return;
+      }
       if (result.success) {
         await loadAccounts();
         document.getElementById('accountModal').classList.add('hidden');
       }
     } catch (e) {
-      alert('登录失败：' + e.message);
+      if (!loginCancelled) alert((await window.secxAPI.t('mail.loginFailed')) + '：' + e.message);
+    } finally {
+      area.innerHTML = originalContent;
+      gmailArea.style.visibility = '';
+      customTab.style.visibility = '';
+      document.getElementById('btnMicrosoftLogin').addEventListener('click', handleMicrosoftLogin);
     }
-  });
+  }
+  
+  async function handleGmailLogin() {
+    const area = document.getElementById('gmailLoginArea');
+    const microsoftArea = document.getElementById('microsoftLoginArea');
+    const customTab = document.getElementById('tabCustom');
+    const originalContent = area.innerHTML;
+    const microsoftOriginal = microsoftArea.innerHTML;
+    
+    loginCancelled = false;
+    area.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>正在使用 Google 登录...</span><button id="btnCancelGmail" class="secondary-btn" style="margin-left:auto;">取消</button></div>';
+    microsoftArea.style.visibility = 'hidden';
+    customTab.style.visibility = 'hidden';
+    
+    try {
+      const result = await window.secxAPI.mail.startGmailLogin();
+      if (loginCancelled) {
+        document.getElementById('accountModal').classList.add('hidden');
+        return;
+      }
+      if (result.success) {
+        await loadAccounts();
+        document.getElementById('accountModal').classList.add('hidden');
+      }
+    } catch (e) {
+      if (!loginCancelled) alert((await window.secxAPI.t('mail.loginFailed')) + '：' + e.message);
+    } finally {
+      area.innerHTML = originalContent;
+      microsoftArea.style.visibility = '';
+      customTab.style.visibility = '';
+      document.getElementById('btnGmailLogin').addEventListener('click', handleGmailLogin);
+    }
+  }
+
+  document.getElementById('btnMicrosoftLogin').addEventListener('click', handleMicrosoftLogin);
+  document.getElementById('btnGmailLogin').addEventListener('click', handleGmailLogin);
 
   document.getElementById('btnSaveCustom').addEventListener('click', async () => {
     const account = {
@@ -309,13 +462,200 @@ function bindEvents() {
 
   document.getElementById('btnRefresh').addEventListener('click', loadMessages);
 
+  // 搜索
+  let searchTimeout;
+  document.getElementById('btnToggleSearch').addEventListener('click', () => {
+    const box = document.getElementById('searchBox');
+    const input = document.getElementById('searchInput');
+    if (box.style.display === 'none') {
+      box.style.display = '';
+      input.focus();
+    } else {
+      box.style.display = 'none';
+      searchQuery = '';
+      input.value = '';
+      filterMessages('');
+    }
+  });
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      filterMessages(searchQuery);
+    }, 200);
+  });
+  document.getElementById('btnClearSearch').addEventListener('click', () => {
+    const input = document.getElementById('searchInput');
+    searchQuery = '';
+    input.value = '';
+    filterMessages('');
+    document.getElementById('searchBox').style.display = 'none';
+  });
+
+  // 键盘快捷键
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    if (e.ctrlKey && e.key === 'f') {
+      e.preventDefault();
+      const box = document.getElementById('searchBox');
+      box.style.display = '';
+      document.getElementById('searchInput').focus();
+    }
+    if (e.ctrlKey && e.key === 'n') {
+      e.preventDefault();
+      document.getElementById('btnCompose').click();
+    }
+    if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
+      e.preventDefault();
+      loadMessages();
+    }
+    if (e.key === 'Delete' && currentMailUid) {
+      e.preventDefault();
+      document.getElementById('btnDelete').click();
+    }
+  });
+
+  function createSquireEditor() {
+    const editor = new Squire(document.getElementById('composeBody'), {
+      blockTag: 'DIV',
+      sanitizeToDOMFragment: (html) => {
+        const frag = document.createDocumentFragment();
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        while (div.firstChild) {
+          frag.appendChild(div.firstChild);
+        }
+        return frag;
+      },
+      tagAttributes: {
+        blockquote: { style: 'border-left: 2px solid #ccc; padding-left: 8px; color: #666;' }
+      }
+    });
+    editor.addEventListener('pathChange', () => {
+      updateToolbarState();
+    });
+    return editor;
+  }
+
   document.getElementById('btnCompose').addEventListener('click', () => {
     pendingAttachments = [];
     renderAttachments();
     document.getElementById('composeTo').value = '';
     document.getElementById('composeSubject').value = '';
-    document.getElementById('composeBody').value = '';
+    try {
+      if (!squireEditor) {
+        squireEditor = createSquireEditor();
+      } else {
+        squireEditor.setHTML('');
+      }
+      updateToolbarState();
+    } catch (e) {
+      console.error('Squire init failed:', e);
+      alert((await window.secxAPI.t('editor.initFailed')) + '：' + e.message);
+      return;
+    }
     document.getElementById('composeModal').classList.remove('hidden');
+  });
+
+  // 更新工具栏按钮激活状态
+  function updateToolbarState() {
+    if (!squireEditor) return;
+    const path = squireEditor.getPath();
+    const parts = path.split('>');
+    const tagMap = {
+      bold: 'B', italic: 'I', underline: 'U', strikeThrough: 'S',
+      insertUnorderedList: 'UL', insertOrderedList: 'OL', code: 'CODE',
+      increaseQuote: 'BLOCKQUOTE', subscript: 'SUB', superscript: 'SUP'
+    };
+    document.querySelectorAll('.toolbar-btn[data-command]').forEach(btn => {
+      const cmd = btn.dataset.command;
+      const tag = tagMap[cmd];
+      if (tag && parts.includes(tag)) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+  }
+
+  // 切换格式（先检查当前状态，再决定添加/移除）
+  function toggleFormat(cmd) {
+    const path = squireEditor.getPath();
+    const parts = path.split('>');
+    const tagMap = {
+      bold: 'B', italic: 'I', underline: 'U', strikeThrough: 'S',
+      code: 'CODE', subscript: 'SUB', superscript: 'SUP'
+    };
+    const removeMap = {
+      bold: 'removeBold', italic: 'removeItalic', underline: 'removeUnderline',
+      strikeThrough: 'removeStrikethrough', code: 'removeCode',
+      subscript: 'removeSubscript', superscript: 'removeSuperscript'
+    };
+    const tag = tagMap[cmd];
+    if (tag && parts.includes(tag)) {
+      squireEditor[removeMap[cmd]]();
+    } else {
+      squireEditor[cmd]();
+    }
+  }
+
+  // 编辑器工具栏
+  document.querySelectorAll('.toolbar-btn[data-command]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      if (!squireEditor) return;
+      const cmd = btn.dataset.command;
+      switch (cmd) {
+        case 'bold': case 'italic': case 'underline': case 'strikeThrough':
+        case 'code': case 'subscript': case 'superscript':
+          toggleFormat(cmd);
+          break;
+        case 'justifyLeft': squireEditor.setTextAlignment('left'); break;
+        case 'justifyCenter': squireEditor.setTextAlignment('center'); break;
+        case 'justifyRight': squireEditor.setTextAlignment('right'); break;
+        case 'insertUnorderedList': squireEditor.makeUnorderedList(); break;
+        case 'insertOrderedList': squireEditor.makeOrderedList(); break;
+        case 'increaseQuote': squireEditor.increaseQuoteLevel(); break;
+        case 'decreaseQuote': squireEditor.decreaseQuoteLevel(); break;
+        case 'foreColor': {
+          const c = prompt(await window.secxAPI.t('editor.foreColorPrompt'), '#000000');
+          if (c) squireEditor.setTextColour(c);
+          break;
+        }
+        case 'hiliteColor': {
+          const c = prompt(await window.secxAPI.t('editor.hiliteColorPrompt'), '#ffff00');
+          if (c) squireEditor.setHighlightColour(c);
+          break;
+        }
+        case 'insertHR': squireEditor.insertHTML('<hr>'); break;
+        case 'removeFormat': squireEditor.removeAllFormatting(); break;
+      }
+      squireEditor.focus();
+      updateToolbarState();
+    });
+  });
+
+  document.getElementById('btnInsertLink').addEventListener('click', async () => {
+    const url = prompt(await window.secxAPI.t('editor.linkPrompt'), 'https://');
+    if (url && squireEditor) {
+      squireEditor.makeLink(url);
+      squireEditor.focus();
+    }
+  });
+
+  document.getElementById('btnInsertImage').addEventListener('click', async () => {
+    const files = await window.secxAPI.selectFiles();
+    if (files && files.length > 0 && squireEditor) {
+      const content = await window.secxAPI.readFile(files[0]);
+      if (content) {
+        const ext = files[0].split('.').pop().toLowerCase();
+        const mimeMap = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
+        const mime = mimeMap[ext] || 'image/png';
+        const imgSrc = `data:${mime};base64,${content}`;
+        squireEditor.insertImage(imgSrc);
+        squireEditor.focus();
+      }
+    }
   });
 
   document.getElementById('btnAddAttachment').addEventListener('click', async () => {
@@ -341,16 +681,20 @@ function bindEvents() {
   });
 
   document.getElementById('btnSendMail').addEventListener('click', async () => {
-    if (!currentAccountId) { alert('请先选择账户'); return; }
+    console.log('btnSendMail clicked');
+    if (!currentAccountId) { alert(await window.secxAPI.t('mail.selectAccount')); return; }
     const to = document.getElementById('composeTo').value.trim();
     const subject = document.getElementById('composeSubject').value;
-    const body = document.getElementById('composeBody').value;
+    const body = squireEditor ? squireEditor.getHTML() : '';
     
-    if (!to) { alert('请输入收件人'); return; }
+    console.log('to:', to, 'subject:', subject, 'body:', body);
+    
+    if (!to) { alert(await window.secxAPI.t('mail.noRecipient')); return; }
     
     const btn = document.getElementById('btnSendMail');
+    const btnOriginalHTML = btn.innerHTML;
     btn.disabled = true;
-    btn.textContent = '发送中...';
+    btn.innerHTML = '发送中...';
     
     const mail = {
       to: to,
@@ -364,15 +708,17 @@ function bindEvents() {
     };
     
     try {
+      console.log('Sending mail:', mail);
       await window.secxAPI.mail.sendMail(currentAccountId, mail);
-      alert('发送成功');
+      alert(await window.secxAPI.t('mail.sendSuccess'));
       document.getElementById('composeModal').classList.add('hidden');
       pendingAttachments = [];
     } catch (e) {
-      alert('发送失败：' + e.message);
+      console.error('Send failed:', e);
+      alert((await window.secxAPI.t('mail.sendFailed')) + '：' + e.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = '发送';
+      btn.innerHTML = btnOriginalHTML;
     }
   });
 
@@ -388,16 +734,21 @@ function bindEvents() {
     if (!confirm('确定删除这封邮件？')) return;
     try {
       await window.secxAPI.mail.deleteMessage(currentAccountId, uid);
-      await loadMessages();
+      removeMessageFromList(uid);
       document.getElementById('mailContent').innerHTML = '';
     } catch (e) {
-      alert('删除失败：' + e.message);
+      alert((await window.secxAPI.t('mail.deleteFailed')) + '：' + e.message);
     }
+  });
+
+  document.getElementById('btnStar').addEventListener('click', () => {
+    if (!currentMailUid) return;
+    toggleStar(currentMailUid);
   });
 
   document.getElementById('btnMove').addEventListener('click', async () => {
     const selected = document.querySelector('.mail-item.active');
-    if (!selected) { alert('请先选择邮件'); return; }
+    if (!selected) { alert(await window.secxAPI.t('mail.selectMail')); return; }
     try {
       const folders = await window.secxAPI.mail.listFolders(currentAccountId);
       const select = document.getElementById('moveFolderSelect');
@@ -410,7 +761,46 @@ function bindEvents() {
       });
       document.getElementById('moveModal').classList.remove('hidden');
     } catch (e) {
-      alert('无法加载文件夹：' + e.message);
+      alert((await window.secxAPI.t('mail.moveLoadFailed')) + '：' + e.message);
+    }
+  });
+
+  document.getElementById('btnReply').addEventListener('click', async () => {
+    const selected = document.querySelector('.mail-item.active');
+    if (!selected) return;
+    const uid = selected.dataset.uid;
+    try {
+      const msg = await window.secxAPI.mail.getMessage(currentAccountId, uid);
+      const fromAddress = typeof msg.from === 'string' ? msg.from : (msg.from?.[0]?.address || '');
+      document.getElementById('composeTo').value = fromAddress;
+      document.getElementById('composeSubject').value = 'Re: ' + (msg.subject || '');
+      if (!squireEditor) {
+        squireEditor = createSquireEditor();
+      }
+      squireEditor.setHTML('<br><br><blockquote style="border-left:2px solid #ccc;padding-left:8px;color:#666;">' + (msg.html || msg.text || '') + '</blockquote>');
+      updateToolbarState();
+      document.getElementById('composeModal').classList.remove('hidden');
+    } catch (e) {
+      alert((await window.secxAPI.t('mail.loadFailed')) + '：' + e.message);
+    }
+  });
+
+  document.getElementById('btnForward').addEventListener('click', async () => {
+    const selected = document.querySelector('.mail-item.active');
+    if (!selected) return;
+    const uid = selected.dataset.uid;
+    try {
+      const msg = await window.secxAPI.mail.getMessage(currentAccountId, uid);
+      document.getElementById('composeTo').value = '';
+      document.getElementById('composeSubject').value = 'Fwd: ' + (msg.subject || '');
+      if (!squireEditor) {
+        squireEditor = createSquireEditor();
+      }
+      squireEditor.setHTML('<br><br><blockquote style="border-left:2px solid #ccc;padding-left:8px;color:#666;">' + (msg.html || msg.text || '') + '</blockquote>');
+      updateToolbarState();
+      document.getElementById('composeModal').classList.remove('hidden');
+    } catch (e) {
+      alert((await window.secxAPI.t('mail.loadFailed')) + '：' + e.message);
     }
   });
 
@@ -426,10 +816,10 @@ function bindEvents() {
     try {
       await window.secxAPI.mail.moveMessage(currentAccountId, uid, dest);
       document.getElementById('moveModal').classList.add('hidden');
-      await loadMessages();
+      removeMessageFromList(uid);
       document.getElementById('mailContent').innerHTML = '';
     } catch (e) {
-      alert('移动失败：' + e.message);
+      alert((await window.secxAPI.t('mail.moveFailed')) + '：' + e.message);
     }
   });
 
@@ -601,6 +991,17 @@ async function loadMessages() {
   await goToPage(1);
 }
 
+function removeMessageFromList(uid) {
+  currentMessages = currentMessages.filter(m => m.uid !== uid);
+  pageCache.forEach((messages, page) => {
+    pageCache.set(page, messages.filter(m => m.uid !== uid));
+  });
+  currentMailUid = null;
+  updateStarIcon();
+  renderMessages(currentMessages);
+  renderPagination();
+}
+
 async function goToPage(pageNumber) {
   if (pageNumber < 1 || isLoadingPage) return;
   if (pageNumber > 1 && !hasMore && pageNumber > knownMaxPage) return;
@@ -661,9 +1062,10 @@ async function renderMessages(messages) {
   messages.forEach(msg => {
     const div = document.createElement('div');
     div.className = 'mail-item';
+    if (starredMessages.has(msg.uid)) div.classList.add('starred');
     div.dataset.uid = msg.uid;
     div.innerHTML = `
-      <div class="from">${escapeHtml(msg.from || noSenderText)}</div>
+      <div class="from">${starredMessages.has(msg.uid) ? '⭐ ' : ''}${escapeHtml(msg.from || noSenderText)}</div>
       <div class="subject">${escapeHtml(msg.subject || noSubjectText)}</div>
       <div class="date">${msg.date || ''}</div>
     `;
@@ -677,7 +1079,7 @@ async function renderMessages(messages) {
     div.addEventListener('dblclick', async () => {
       const detail = await window.secxAPI.mail.getMessage(currentAccountId, msg.uid, currentFolder);
       if (!detail) {
-        alert('无法获取邮件详情');
+        alert(await window.secxAPI.t('mail.detailFailed'));
         return;
       }
       window.secxAPI.openPreview(detail);
@@ -738,6 +1140,8 @@ function renderPagination() {
 }
 
 async function loadMessageDetail(uid) {
+  currentMailUid = uid;
+  updateStarIcon();
   try {
     const msg = await window.secxAPI.mail.getMessage(currentAccountId, uid, currentFolder);
     console.log('Mail detail loaded, attachments:', msg.attachments);
@@ -757,38 +1161,6 @@ async function loadMessageDetail(uid) {
       attachmentsHtml += '</ul></div>';
     }
     
-    contentEl.innerHTML = attachmentsHtml;
-    
-    // 使用事件委托
-    contentEl.addEventListener('click', async (e) => {
-      const link = e.target.closest('.attachment-link');
-      if (!link) return;
-      
-      e.preventDefault();
-      const idx = parseInt(link.dataset.index);
-      const att = msg.attachments[idx];
-      if (!att) return;
-      
-      link.textContent = '下载中...';
-      try {
-        const result = await window.secxAPI.downloadAttachment(att);
-        if (result === true) {
-          link.textContent = '✅ 已下载';
-        } else if (result && result.error) {
-          link.textContent = '📎 ' + att.filename + ' (' + formatSize(att.size) + ')';
-          alert('下载失败: ' + result.error);
-        } else {
-          link.textContent = '📎 ' + att.filename + ' (' + formatSize(att.size) + ')';
-        }
-      } catch (err) {
-        link.textContent = '📎 ' + att.filename + ' (' + formatSize(att.size) + ')';
-        alert('下载失败: ' + err.message);
-      }
-      setTimeout(() => {
-        link.textContent = '📎 ' + att.filename + ' (' + formatSize(att.size) + ')';
-      }, 2000);
-    });
-
     const iframe = document.createElement('iframe');
     iframe.sandbox = config.security.allowMailJavaScript ? 'allow-same-origin' : '';
     iframe.style.width = '100%';
@@ -801,15 +1173,12 @@ async function loadMessageDetail(uid) {
 
     const body = msg.html || msg.text || '<p>无内容</p>';
     const isDark = document.body.classList.contains('dark');
-    const bgColor = isDark ? '#1e1e1e' : '#fff';
+    const bgColor = isDark ? '#1e1e20' : '#fff';
     const textColor = isDark ? '#e0e0e0' : '#333';
     const linkColor = isDark ? '#4da6ff' : '#0066cc';
     
-    // 深色模式适配：尝试覆盖邮件内的背景色
     const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><base target="_blank"><style>
-      body{font-family:sans-serif;margin:0;padding:16px;word-wrap:break-word;background:${bgColor};color:${textColor};}
-      body table, body td, body tr, body div {background:${bgColor} !important;color:${textColor} !important;}
-      body a {color:${linkColor} !important;}
+      body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:${bgColor};color:${textColor};}
       img{max-width:100%;}
       a{color:${linkColor};}
     </style></head><body>${body}</body></html>`;
@@ -819,6 +1188,43 @@ async function loadMessageDetail(uid) {
   } catch (e) {
     document.getElementById('mailContent').innerHTML = `<div style="padding:20px;color:#d13438;">无法预览邮件：${e.message}</div>`;
   }
+}
+
+// 附件下载事件委托（在 DOMContentLoaded 中注册一次）
+function setupAttachmentDownload() {
+  const contentEl = document.getElementById('mailContent');
+  contentEl.addEventListener('click', async (e) => {
+    const link = e.target.closest('.attachment-link');
+    if (!link) return;
+    
+    e.preventDefault();
+    const idx = parseInt(link.dataset.index);
+    
+    // 获取当前邮件的附件
+    const msg = await window.secxAPI.mail.getMessage(currentAccountId, currentMailUid, currentFolder);
+    const att = msg.attachments[idx];
+    if (!att) return;
+    
+    const originalText = link.textContent;
+    link.textContent = '下载中...';
+    try {
+      const result = await window.secxAPI.downloadAttachment(att);
+      if (result === true) {
+        link.textContent = '✅ 已下载';
+      } else if (result && result.error) {
+        link.textContent = originalText;
+        alert((await window.secxAPI.t('mail.downloadFailed')) + ': ' + result.error);
+      } else {
+        link.textContent = originalText;
+      }
+    } catch (err) {
+      link.textContent = originalText;
+      alert((await window.secxAPI.t('mail.downloadFailed')) + ': ' + err.message);
+    }
+    setTimeout(() => {
+      link.textContent = originalText;
+    }, 2000);
+  });
 }
 
 function formatSize(bytes) {
@@ -832,4 +1238,18 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// 本地搜索过滤
+function filterMessages(query) {
+  if (!query) {
+    renderMessages(currentMessages);
+    return;
+  }
+  const filtered = currentMessages.filter(msg => {
+    const from = (msg.from || '').toLowerCase();
+    const subject = (msg.subject || '').toLowerCase();
+    return from.includes(query) || subject.includes(query);
+  });
+  renderMessages(filtered);
 }

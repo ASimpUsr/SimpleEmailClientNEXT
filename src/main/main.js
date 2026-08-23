@@ -5,11 +5,29 @@ const { initI18n, t } = require('./i18n');
 const { encrypt, decrypt } = require('./security');
 const { registerMailHandlers } = require('./mail/handlers');
 
+const fs = require('fs');
+const os = require('os');
+
 let mainWindow = null;
 let mailtoWindow = null;
 let settingsWindow = null;
 let previewWindow = null;
 let refreshTimer = null;
+
+// 全局错误日志，方便收集运行时异常
+const LOG_PATH = (app && typeof app.getPath === 'function') ? path.join(app.getPath('userData'), 'secx-error.log') : path.join(os.tmpdir(), 'secx-error.log');
+
+process.on('uncaughtException', (err) => {
+  const msg = `[uncaughtException ${new Date().toISOString()}] ${err && err.stack ? err.stack : String(err)}\n`;
+  try { fs.appendFileSync(LOG_PATH, msg); } catch (e) { /* ignore */ }
+  console.error('UncaughtException:', err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  const msg = `[unhandledRejection ${new Date().toISOString()}] ${reason && reason.stack ? reason.stack : String(reason)}\n`;
+  try { fs.appendFileSync(LOG_PATH, msg); } catch (e) { /* ignore */ }
+  console.error('UnhandledRejection:', reason);
+});
 
 function startAutoRefresh() {
   stopAutoRefresh();
@@ -30,34 +48,6 @@ function stopAutoRefresh() {
     refreshTimer = null;
   }
 }
-
-// 在 app.whenReady 最后启动
-app.whenReady().then(() => {
-  // ... 原有初始化
-  startAutoRefresh();
-});
-
-// 配置变更时重启定时器
-ipcMain.handle('config:set', (_, key, value) => {
-  setConfig(key, value);
-  if (key.startsWith('general.autoRefresh') || key.startsWith('general.refreshInterval')) {
-    startAutoRefresh();
-  }
-  if (key === 'general.language') {
-    const { initI18n } = require('./i18n');
-    initI18n();
-    // 通知所有窗口刷新语言
-    BrowserWindow.getAllWindows().forEach(w => {
-      w.webContents.send('i18n:changed');
-    });
-  }
-  if (key.startsWith('general.theme')) {
-    BrowserWindow.getAllWindows().forEach(w => {
-      w.webContents.send('theme:changed');
-    });
-  }
-  return true;
-});
 
 
 // 单实例锁，处理 mailto 协议
@@ -198,6 +188,25 @@ function openPreviewWindow(message) {
 
 // === IPC 注册 ===
 ipcMain.handle('config:get', () => getConfig());
+ipcMain.handle('config:set', (_, key, value) => {
+  setConfig(key, value);
+  
+  // 配置变更时重启定时器
+  if (key.startsWith('general.autoRefresh') || key.startsWith('general.refreshInterval')) {
+    startAutoRefresh();
+  }
+  
+  // 通知所有窗口
+  const windows = BrowserWindow.getAllWindows();
+  if (key === 'general.language') {
+    initI18n();
+    windows.forEach(w => w.webContents.send('i18n:changed'));
+  }
+  if (key.startsWith('general.theme')) {
+    windows.forEach(w => w.webContents.send('theme:changed'));
+  }
+  return true;
+});
 ipcMain.handle('i18n:t', (_, key) => t(key));
 ipcMain.handle('security:encrypt', (_, data) => encrypt(data));
 ipcMain.handle('security:decrypt', (_, data) => decrypt(data));
@@ -326,6 +335,9 @@ app.whenReady().then(() => {
   }
 
   createMainWindow();
+  
+  // 在主窗口创建后启动自动刷新
+  startAutoRefresh();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();

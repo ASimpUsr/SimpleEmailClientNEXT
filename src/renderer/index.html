@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simple Email Client X</title>
   <link rel="stylesheet" href="css/main.css">
+  <script src="../../node_modules/squire-rte/dist/squire.js"></script>
 </head>
 <body>
   <div class="app-container">
@@ -16,38 +17,72 @@
       
       <div class="account-section">
         <div class="section-header">
-          <span data-i18n="menu.accounts">账户</span>
-          <button id="btnAddAccount" class="icon-btn" title="添加账户" data-i18n-title="account.add">+</button>
+          <span data-i18n="menu.accounts">
+            <img src="assets/account.svg" alt="" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;">
+            账户
+          </span>
+          <div style="display:flex;gap:4px;">
+            <button id="btnToggleAccounts" class="icon-btn" title="收缩/展开">
+              <img src="assets/expand.svg" alt="" style="width:16px;height:16px;">
+            </button>
+            <button id="btnAddAccount" class="icon-btn" title="添加账户" data-i18n-title="account.add">
+              <img src="assets/add.svg" alt="" style="width:16px;height:16px;">
+            </button>
+          </div>
         </div>
         <ul id="accountList" class="account-list"></ul>
       </div>
 
       <div class="folder-section">
         <div class="section-header">
-          <span data-i18n="mail.inbox">文件夹</span>
+          <span data-i18n="mail.inbox">
+            <img src="assets/folder.svg" alt="" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;">
+            文件夹
+          </span>
         </div>
         <ul id="folderTree" class="folder-tree"></ul>
       </div>
 
       <div class="sidebar-footer">
-        <button id="btnSettings" data-i18n="menu.settings">设置</button>
-        <button id="btnAbout" data-i18n="menu.about">关于</button>
+        <button id="btnSettings" class="icon-btn" data-i18n-title="menu.settings" title="设置">
+          <img src="assets/settings.svg" alt="" style="width:20px;height:20px;">
+        </button>
+        <button id="btnAbout" class="icon-btn" data-i18n-title="menu.about" title="关于">
+          <img src="assets/info.svg" alt="" style="width:20px;height:20px;">
+        </button>
       </div>
     </aside>
 
     <!-- 中间邮件列表 -->
     <section class="mail-list-panel">
       <div class="panel-toolbar">
-        <button id="btnRefresh" data-i18n="mail.refresh">刷新</button>
-        <button id="btnCompose" data-i18n="menu.send">写邮件</button>
+        <button id="btnRefresh" class="icon-btn" data-i18n-title="mail.refresh">
+          <img src="assets/refresh.svg" alt="" style="width:20px;height:20px;">
+        </button>
+        <button id="btnCompose" class="icon-btn" data-i18n-title="menu.send">
+          <img src="assets/mail.svg" alt="" style="width:20px;height:20px;">
+        </button>
         <div class="spacer"></div>
+        <div class="search-box" id="searchBox" style="display:none;">
+          <input type="text" id="searchInput" class="search-input" placeholder="搜索邮件...">
+          <button id="btnClearSearch" class="icon-btn" title="清除搜索">
+            <img src="assets/close.svg" alt="" style="width:14px;height:14px;">
+          </button>
+        </div>
+        <button id="btnToggleSearch" class="icon-btn" title="搜索">
+          <img src="assets/search.svg" alt="" style="width:20px;height:20px;">
+        </button>
         <span id="currentFolderName"></span>
       </div>
       <div id="mailList" class="mail-list"></div>
       <div class="pagination-bar" id="paginationBar" style="display:none;">
-        <button id="btnPrevPage" class="pagination-btn" type="button">&lt;</button>
+        <button id="btnPrevPage" class="pagination-btn" type="button">
+          <img src="assets/prev.svg" alt="" style="width:16px;height:16px;">
+        </button>
         <div id="paginationNumbers" class="pagination-numbers"></div>
-        <button id="btnNextPage" class="pagination-btn" type="button">&gt;</button>
+        <button id="btnNextPage" class="pagination-btn" type="button">
+          <img src="assets/next.svg" alt="" style="width:16px;height:16px;">
+        </button>
       </div>
     </section>
 
@@ -56,8 +91,21 @@
       <div class="panel-toolbar">
         <span id="mailSubject"></span>
         <div class="spacer"></div>
-        <button id="btnMove" class="primary-btn" data-i18n="mail.move">移动</button>
-        <button id="btnDelete" class="danger-btn" data-i18n="common.delete">删除</button>
+        <button id="btnStar" class="icon-btn" title="星标" data-i18n-title="mail.star">
+          <img src="assets/star.svg" alt="" id="starIcon" style="width:20px;height:20px;">
+        </button>
+        <button id="btnReply" class="icon-btn" title="回复" data-i18n-title="mail.reply">
+          <img src="assets/reply.svg" alt="" style="width:20px;height:20px;">
+        </button>
+        <button id="btnForward" class="icon-btn" title="转发" data-i18n-title="mail.forward">
+          <img src="assets/forward.svg" alt="" style="width:20px;height:20px;">
+        </button>
+        <button id="btnMove" class="icon-btn" title="移动" data-i18n-title="mail.move">
+          <img src="assets/move.svg" alt="" style="width:20px;height:20px;">
+        </button>
+        <button id="btnDelete" class="icon-btn danger-btn" title="删除" data-i18n-title="common.delete">
+          <img src="assets/delete.svg" alt="" style="width:20px;height:20px;">
+        </button>
       </div>
       <div class="mail-meta">
         <div><strong>发件人：</strong><span id="mailFrom"></span></div>
@@ -72,7 +120,9 @@
     <div class="settings-body">
       <div class="settings-header">
         <h2 data-i18n="settings.title">设置</h2>
-        <button id="btnCloseSettings" class="icon-btn">&times;</button>
+        <button id="btnCloseSettings" class="icon-btn">
+          <img src="assets/close.svg" alt="" style="width:20px;height:20px;">
+        </button>
       </div>
       <div class="settings-tabs">
         <button class="settings-tab active" data-tab="general" data-i18n="settings.general">常规</button>
@@ -189,17 +239,29 @@
 
   <!-- 添加账户弹窗 -->
   <div id="accountModal" class="modal hidden">
-    <div class="modal-content">
-      <button class="modal-close" id="btnCloseAccountModal">&times;</button>
+    <div class="modal-content account-modal">
+      <button class="modal-close account-modal-close" id="btnCloseAccountModal">&times;</button>
       <h3 data-i18n="account.add">添加账户</h3>
       <div class="account-tabs">
-        <button class="tab-btn active" data-tab="microsoft" data-i18n="account.microsoftLogin">使用 Microsoft 登录</button>
+        <button class="tab-btn active" data-tab="quick">快捷登录</button>
         <button class="tab-btn" data-tab="custom" data-i18n="account.customConfig">自定义 SMTP/IMAP</button>
       </div>
       
-      <div id="tabMicrosoft" class="tab-content">
-        <button id="btnMicrosoftLogin" class="primary-btn full-width" data-i18n="account.microsoftLogin">使用 Microsoft 登录</button>
-        <p class="hint">支持 Outlook、Hotmail、Office 365 账户</p>
+      <div id="tabQuick" class="tab-content">
+        <div id="gmailLoginArea">
+          <button id="btnGmailLogin" class="primary-btn full-width" style="margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <img src="assets/gmail.svg" alt="" style="width:20px;height:20px;">
+            使用 Google 账户登录
+          </button>
+          <p class="hint">支持 Gmail 和 Google Workspace 账户</p>
+        </div>
+        <div id="microsoftLoginArea">
+          <button id="btnMicrosoftLogin" class="primary-btn full-width" style="margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+            <img src="assets/ms.svg" alt="" style="width:20px;height:20px;">
+            使用 Microsoft 登录
+          </button>
+          <p class="hint">支持 Outlook、Hotmail、Office 365 账户</p>
+        </div>
       </div>
 
       <div id="tabCustom" class="tab-content hidden">
@@ -210,6 +272,9 @@
         <div class="form-group">
           <label data-i18n="account.password">密码 / 授权码</label>
           <input type="password" id="inputPassword">
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="inputUseSSL" checked> SSL 连接</label>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -250,16 +315,89 @@
       </div>
       <div class="form-group">
         <label data-i18n="mail.content">内容</label>
-        <textarea id="composeBody" rows="10"></textarea>
+        <div class="editor-toolbar">
+          <button type="button" class="toolbar-btn" data-command="bold" data-i18n-title="editor.bold" title="粗体">
+            <img src="assets/bold.svg" alt="B">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="italic" data-i18n-title="editor.italic" title="斜体">
+            <img src="assets/italic.svg" alt="I">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="underline" data-i18n-title="editor.underline" title="下划线">
+            <img src="assets/underline.svg" alt="U">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="strikeThrough" data-i18n-title="editor.strikeThrough" title="删除线">
+            <img src="assets/strikethrough.svg" alt="S">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="justifyLeft" data-i18n-title="editor.justifyLeft" title="左对齐">
+            <img src="assets/align-left.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="justifyCenter" data-i18n-title="editor.justifyCenter" title="居中">
+            <img src="assets/align-center.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="justifyRight" data-i18n-title="editor.justifyRight" title="右对齐">
+            <img src="assets/align-right.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="insertUnorderedList" data-i18n-title="editor.insertUnorderedList" title="无序列表">
+            <img src="assets/list-bullet.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="insertOrderedList" data-i18n-title="editor.insertOrderedList" title="有序列表">
+            <img src="assets/list-number.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="subscript" data-i18n-title="editor.subscript" title="下标">
+            <img src="assets/subscript.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="superscript" data-i18n-title="editor.superscript" title="上标">
+            <img src="assets/superscript.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="foreColor" data-i18n-title="editor.foreColor" title="文字颜色">
+            <img src="assets/text-color.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="hiliteColor" data-i18n-title="editor.hiliteColor" title="背景高亮">
+            <img src="assets/highlight.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="insertHR" data-i18n-title="editor.insertHR" title="分割线">
+            <img src="assets/hr.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="increaseQuote" data-i18n-title="editor.increaseQuote" title="增加缩进">
+            <img src="assets/indent.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="decreaseQuote" data-i18n-title="editor.decreaseQuote" title="减少缩进">
+            <img src="assets/outdent.svg" alt="">
+          </button>
+          <span class="toolbar-separator"></span>
+          <button type="button" class="toolbar-btn" data-command="code" data-i18n-title="editor.code" title="行内代码">
+            <img src="assets/code.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" id="btnInsertLink" data-i18n-title="editor.insertLink" title="超链接">
+            <img src="assets/link.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" id="btnInsertImage" data-i18n-title="editor.insertImage" title="图片">
+            <img src="assets/image.svg" alt="">
+          </button>
+          <button type="button" class="toolbar-btn" data-command="removeFormat" data-i18n-title="editor.removeFormat" title="清除格式">✕</button>
+        </div>
+        <div id="composeBody" class="editor-content"></div>
       </div>
       <div class="form-group">
         <label data-i18n="mail.attachments">附件</label>
         <div class="attachment-list" id="attachmentList"></div>
-        <button id="btnAddAttachment" class="secondary-btn" data-i18n="mail.addAttachment">添加附件</button>
+        <button id="btnAddAttachment" class="secondary-btn" data-i18n="mail.addAttachment" style="display:flex;align-items:center;gap:6px;">
+          <img src="assets/attach.svg" alt="" style="width:16px;height:16px;">
+          添加附件
+        </button>
       </div>
       <div class="modal-actions">
-        <button id="btnCancelSend" data-i18n="common.cancel">取消</button>
-        <button id="btnSendMail" class="primary-btn" data-i18n="mail.send">发送</button>
+        <button id="btnCancelSend" class="secondary-btn" data-i18n="common.cancel">取消</button>
+        <button id="btnSendMail" class="primary-btn" data-i18n="mail.send" style="display:flex;align-items:center;gap:6px;justify-content:center;">
+          <img src="assets/send.svg" alt="" style="width:18px;height:18px;filter:invert(1);">
+          发送
+        </button>
       </div>
     </div>
   </div>

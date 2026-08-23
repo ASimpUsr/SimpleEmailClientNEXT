@@ -163,9 +163,47 @@ async function moveMessage(account, uid, destination) {
   }
 }
 
+async function searchMessages(account, folder, query, page = 1, pageSize = 30) {
+  const client = createImapClient(account);
+  try {
+    await client.connect();
+    const lock = await client.getMailboxLock(folder);
+    try {
+      const searchResults = await client.search({ text: query, uid: true });
+      if (!searchResults || searchResults.length === 0) return [];
+      
+      const start = Math.max(0, searchResults.length - (page * pageSize));
+      const end = searchResults.length - ((page - 1) * pageSize);
+      const pageUids = searchResults.slice(start, end);
+      
+      if (pageUids.length === 0) return [];
+      
+      const messages = [];
+      for await (const msg of client.fetch({ uid: pageUids }, {
+        envelope: true,
+        uid: true,
+        internalDate: true
+      })) {
+        messages.push({
+          uid: msg.uid.toString(),
+          subject: msg.envelope.subject,
+          from: msg.envelope.from?.[0]?.address || '',
+          date: msg.internalDate?.toLocaleString() || ''
+        });
+      }
+      return messages.reverse();
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.close();
+  }
+}
+
 module.exports = {
   listFolders,
   listMessages,
+  searchMessages,
   getMessage,
   deleteMessage,
   moveMessage,

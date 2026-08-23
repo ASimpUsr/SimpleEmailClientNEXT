@@ -32,8 +32,8 @@ async function sendMail(account, mail) {
     from: account.email,
     to: mail.to,
     subject: mail.subject,
-    text: mail.body,
-    html: mail.html || null
+    html: mail.body || mail.text,
+    text: mail.text || null
   };
 
   // 添加附件
