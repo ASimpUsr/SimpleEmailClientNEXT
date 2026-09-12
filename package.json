@@ -17,17 +17,17 @@
     "@microsoft/microsoft-graph-client": "^3.0.7",
     "domhandler": "^6.0.1",
     "electron-store": "^11.0.2",
-    "gaxios": "^7.3.1",
-    "googleapis": "^174.0.1",
-    "i18next": "^26.3.6",
-    "imapflow": "^1.0.187",
-    "mailparser": "^3.9.8",
-    "nodemailer": "^9.0.3",
+    "gaxios": "^8.0.0",
+    "googleapis": "^180.0.0",
+    "i18next": "^26.4.2",
+    "imapflow": "^2.0.2",
+    "mailparser": "^3.9.26",
+    "nodemailer": "^10.0.9",
     "squire-rte": "^2.4.8",
-    "uuid": "^14.0.1"
+    "uuid": "^14.0.2"
   },
   "devDependencies": {
-    "electron": "^43.3.0",
+    "electron": "^44.3.0",
     "electron-builder": "^26.15.3"
   },
   "build": {
