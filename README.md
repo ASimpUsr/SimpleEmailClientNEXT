@@ -3,10 +3,12 @@
 [![Electron](https://img.shields.io/badge/Electron-43.3.0-47848F?style=flat&logo=electron)](https://www.electronjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat&logo=node.js)](https://nodejs.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0-orange?style=flat)](LICENSE)
-[![GitHub release](https://img.shields.io/github/v/release/ASimpUsr/SimpleEmailClientX?include_prereleases&style=flat)](https://github.com/ASimpUsr/SimpleEmailClientX/releases)
-[![GitHub stars](https://img.shields.io/github/stars/ASimpUsr/SimpleEmailClientX?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientX/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/ASimpUsr/SimpleEmailClientX?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientX/issues)
-[![Last commit](https://img.shields.io/github/last-commit/ASimpUsr/SimpleEmailClientX?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientX/commits/main)
+[![GitHub release](https://img.shields.io/github/v/release/ASimpUsr/SimpleEmailClientNEXT?include_prereleases&style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/releases)
+[![GitHub stars](https://img.shields.io/github/stars/ASimpUsr/SimpleEmailClientNEXT?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/stargazers)
+[![GitHub issues](https://img.shields.io/github/issues/ASimpUsr/SimpleEmailClientNEXT?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/issues)
+[![Last commit](https://img.shields.io/github/last-commit/ASimpUsr/SimpleEmailClientNEXT?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/commits/main)
+
+---
 
 A lightweight, cross-platform desktop email client built with Electron. Supports IMAP/SMTP and Microsoft Graph (Outlook/Office 365) accounts.
 
@@ -26,7 +28,7 @@ A lightweight, cross-platform desktop email client built with Electron. Supports
 
 ## Download
 
-Get the latest release from [GitHub Releases](https://github.com/ASimpUsr/SimpleEmailClientX/releases)
+Get the latest release from [GitHub Releases](https://github.com/ASimpUsr/SimpleEmailClientNEXT/releases)
 
 ## Quick Start
 
@@ -89,6 +91,11 @@ GPL-3.0 License - See [LICENSE](LICENSE) file for details.
 
 ---
 
-<a href="https://github.com/ASimpUsr/SimpleEmailClientX/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=ASimpUsr/SimpleEmailClientX" />
-</a>
+**Copyright © 2026** ***ASimpUsr***
+
+**License:** ***GPL-3.0***
+
+[Webside](https://asimpusr.github.io/SECNWebside/)
+|
+[Privacy Policy](https://asimpusr.github.io/SECNWebside/privacy.html)
+
