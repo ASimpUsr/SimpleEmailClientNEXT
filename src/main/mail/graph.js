@@ -1,6 +1,6 @@
 const { Client } = require('@microsoft/microsoft-graph-client');
 const { shell, BrowserWindow } = require('electron');
-const { getConfig } = require('../config');
+const { getConfig, setConfig } = require('../config');
 
 const CLIENT_ID = '7fb58687-b9e5-49e4-835b-30205891e533';
 const REDIRECT_URI = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
@@ -127,6 +127,13 @@ async function ensureToken(account) {
   account.accessToken = data.access_token;
   account.refreshToken = data.refresh_token;
   account.expiresAt = Date.now() + data.expires_in * 1000;
+
+  const config = getConfig();
+  const idx = config.accounts.findIndex(a => a.email === account.email);
+  if (idx !== -1) {
+    config.accounts[idx] = { ...config.accounts[idx], ...account };
+    setConfig('accounts', config.accounts);
+  }
   
   // 保存更新后的账户
   return data.access_token;
@@ -154,49 +161,40 @@ async function listFolders(account) {
   }));
 }
 
-async function listMessages(account, folderId, page = 1, pageSize = 30) {
-  const client = createClient(account);
-  const offset = Math.max(0, (page - 1) * pageSize);
-  const query = client
-    .api(`/me/mailFolders/${folderId}/messages`)
-    .orderby('receivedDateTime desc')
-    .top(pageSize);
-
-  if (offset > 0) {
-    query.skip(offset);
-  }
-
-  const result = await query.get();
-  
-  return result.value.map(m => ({
+function mapGraphMessage(m) {
+  return {
     uid: m.id,
     subject: m.subject,
     from: m.from?.emailAddress?.address || '',
     date: new Date(m.receivedDateTime).toLocaleString()
-  }));
+  };
+}
+
+function buildMessageQuery(client, folderId, options = {}) {
+  const offset = Math.max(0, (options.page ? (options.page - 1) * options.pageSize : 0));
+  let query = client.api(`/me/mailFolders/${folderId}/messages`);
+
+  if (options.search) {
+    query = query.search(options.search);
+  }
+  query = query.orderby('receivedDateTime desc').top(options.pageSize || 30);
+
+  if (offset > 0) {
+    query.skip(offset);
+  }
+  return query;
+}
+
+async function listMessages(account, folderId, page = 1, pageSize = 30) {
+  const client = createClient(account);
+  const result = await buildMessageQuery(client, folderId, { page, pageSize }).get();
+  return result.value.map(mapGraphMessage);
 }
 
 async function searchMessages(account, folderId, searchQuery, page = 1, pageSize = 30) {
   const client = createClient(account);
-  const offset = Math.max(0, (page - 1) * pageSize);
-  const query = client
-    .api(`/me/mailFolders/${folderId}/messages`)
-    .search(searchQuery)
-    .orderby('receivedDateTime desc')
-    .top(pageSize);
-
-  if (offset > 0) {
-    query.skip(offset);
-  }
-
-  const result = await query.get();
-  
-  return result.value.map(m => ({
-    uid: m.id,
-    subject: m.subject,
-    from: m.from?.emailAddress?.address || '',
-    date: new Date(m.receivedDateTime).toLocaleString()
-  }));
+  const result = await buildMessageQuery(client, folderId, { page, pageSize, search: searchQuery }).get();
+  return result.value.map(mapGraphMessage);
 }
 
 async function getMessage(account, messageId, folderId) {
@@ -216,8 +214,13 @@ async function getMessage(account, messageId, folderId) {
       const first = result.value[0];
       let attachments = [];
       try {
-        const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
-        attachments = attResult.value || [];
+        const attResult = await client.api('/me/messages/' + first.id + '/attachments').select('id,name,size,contentType').get();
+        attachments = (attResult.value || []).map(att => ({
+          id: att.id,
+          filename: att.name,
+          contentType: att.contentType,
+          size: att.size
+        }));
       } catch (err) {}
       
       return {
@@ -227,12 +230,7 @@ async function getMessage(account, messageId, folderId) {
         date: new Date(first.receivedDateTime).toLocaleString(),
         html: first.body?.contentType === 'html' ? first.body.content : '',
         text: first.body?.contentType === 'text' ? first.body.content : '',
-        attachments: attachments.map(att => ({
-          filename: att.name,
-          content: att.contentBytes,
-          contentType: att.contentType,
-          size: att.size
-        }))
+        attachments
       };
     }
     throw new Error('无法获取邮件详情');
@@ -251,10 +249,15 @@ async function getMessage(account, messageId, folderId) {
     const m = await client.api(path).get();
     let attachments = [];
     try {
-      const attResult = await client.api(path + '/attachments').get();
-      attachments = attResult.value || [];
+      const attResult = await client.api(path + '/attachments').select('id,name,size,contentType').get();
+      attachments = (attResult.value || []).map(att => ({
+        id: att.id,
+        filename: att.name,
+        contentType: att.contentType,
+        size: att.size
+      }));
     } catch (err) {
-      console.warn('Failed to fetch attachments:', err);
+      console.warn('Failed to fetch attachments:', err && err.message || err);
     }
     return {
       uid: m.id,
@@ -263,12 +266,7 @@ async function getMessage(account, messageId, folderId) {
       date: new Date(m.receivedDateTime).toLocaleString(),
       html: m.body?.contentType === 'html' ? m.body.content : '',
       text: m.body?.contentType === 'text' ? m.body.content : '',
-      attachments: attachments.map(att => ({
-        filename: att.name,
-        content: att.contentBytes,
-        contentType: att.contentType,
-        size: att.size
-      }))
+      attachments
     };
   };
 
@@ -300,8 +298,13 @@ async function getMessage(account, messageId, folderId) {
     if (first) {
       let attachments = [];
       try {
-        const attResult = await client.api('/me/messages/' + first.id + '/attachments').get();
-        attachments = attResult.value || [];
+        const attResult = await client.api('/me/messages/' + first.id + '/attachments').select('id,name,size,contentType').get();
+        attachments = (attResult.value || []).map(att => ({
+          id: att.id,
+          filename: att.name,
+          contentType: att.contentType,
+          size: att.size
+        }));
       } catch (err) {}
       return {
         uid: first.id,
@@ -392,12 +395,23 @@ async function moveMessage(account, messageId, destinationFolderId) {
   };
 }
 
+async function getAttachmentContent(account, messageId, attachmentId) {
+  const client = createClient(account);
+  const att = await client.api(`/me/messages/${messageId}/attachments/${attachmentId}`).get();
+  return {
+    filename: att.name,
+    content: att.contentBytes,
+    contentType: att.contentType
+  };
+}
+
 module.exports = {
   startMicrosoftLogin,
   listFolders,
   listMessages,
   searchMessages,
   getMessage,
+  getAttachmentContent,
   sendMail,
   deleteMessage,
   moveMessage

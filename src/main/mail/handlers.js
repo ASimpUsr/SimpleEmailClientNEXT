@@ -7,7 +7,7 @@ const graph = require('./graph');
 const gmail = require('./gmail');
 
 function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
 function getAccountById(id) {
@@ -26,6 +26,20 @@ function decryptAccount(account) {
     return acc;
   }
   return account;
+}
+
+function saveOAuthAccount(result) {
+  const config = getConfig();
+  const account = { ...result.account, id: generateId() };
+
+  if (config.security.encryptCredentials && account.accessToken) {
+    account.accessToken = encrypt(account.accessToken);
+    account.refreshToken = encrypt(account.refreshToken);
+  }
+
+  config.accounts.push(account);
+  setConfig('accounts', config.accounts);
+  return { success: true, accountId: account.id };
 }
 
 function registerMailHandlers() {
@@ -63,44 +77,14 @@ function registerMailHandlers() {
   // Microsoft 登录
   ipcMain.handle('mail:microsoft:login', async () => {
     const result = await graph.startMicrosoftLogin();
-    if (result.success) {
-      const config = getConfig();
-      const account = {
-        ...result.account,
-        id: generateId()
-      };
-      
-      if (config.security.encryptCredentials) {
-        account.accessToken = encrypt(account.accessToken);
-        account.refreshToken = encrypt(account.refreshToken);
-      }
-      
-      config.accounts.push(account);
-      setConfig('accounts', config.accounts);
-      return { success: true, accountId: account.id };
-    }
+    if (result.success) return saveOAuthAccount(result);
     return result;
   });
 
   // Gmail 登录
   ipcMain.handle('mail:gmail:login', async () => {
     const result = await gmail.startGmailLogin();
-    if (result.success) {
-      const config = getConfig();
-      const account = {
-        ...result.account,
-        id: generateId()
-      };
-      
-      if (config.security.encryptCredentials) {
-        account.accessToken = encrypt(account.accessToken);
-        account.refreshToken = encrypt(account.refreshToken);
-      }
-      
-      config.accounts.push(account);
-      setConfig('accounts', config.accounts);
-      return { success: true, accountId: account.id };
-    }
+    if (result.success) return saveOAuthAccount(result);
     return result;
   });
 
@@ -186,6 +170,16 @@ function registerMailHandlers() {
       return await graph.moveMessage(decryptAccount(account), uid, destination);
     }
     throw new Error('当前账户类型不支持移动邮件');
+  });
+
+  // 获取单个附件内容（Graph 按需下载）
+  ipcMain.handle('mail:getAttachmentContent', async (_, accountId, messageId, attachmentId) => {
+    const account = getAccountById(accountId);
+    if (!account) throw new Error('账户不存在');
+    if (account.type === 'graph') {
+      return await graph.getAttachmentContent(decryptAccount(account), messageId, attachmentId);
+    }
+    return null;
   });
 
   // 搜索邮件

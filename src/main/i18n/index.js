@@ -1,19 +1,15 @@
-const i18next = require('i18next');
 const { app } = require('electron');
 const { getConfig } = require('../config');
 const zhCN = require('./zh-CN.json');
 const en = require('./en.json');
 
 const resources = {
-  'zh-CN': { translation: zhCN },
-  'en': { translation: en }
+  'zh-CN': zhCN,
+  'en': en
 };
 
-const i18nConfig = {
-  supportedLngs: ['en', 'zh-CN'],
-  fallbackLng: 'en',
-  resources
-};
+const translationCache = new Map();
+let currentLang = 'en';
 
 function getLanguage() {
   let lang = getConfig().general.language;
@@ -36,21 +32,39 @@ function getLanguage() {
   return 'en';
 }
 
-function initI18n() {
-  try {
-    i18next.init({
-      lng: getLanguage(),
-      ...i18nConfig
-    });
-  } catch (err) {
-    console.error('Failed to init i18n:', err);
-    i18next.init({ lng: 'en', ...i18nConfig });
+function resolveKey(obj, keyPath) {
+  const keys = keyPath.split('.');
+  let current = obj;
+  for (const key of keys) {
+    if (current == null || typeof current !== 'object') return undefined;
+    current = current[key];
   }
+  return current;
+}
+
+function initI18n() {
+  currentLang = getLanguage();
+  translationCache.clear();
 }
 
 function t(key) {
-  if (!i18next.isInitialized) initI18n();
-  return i18next.t(key);
+  if (!currentLang) initI18n();
+  const cacheKey = `${currentLang}:${key}`;
+  if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
+
+  const translation = resources[currentLang] || resources['en'];
+  let value = resolveKey(translation, key);
+  if (value === undefined || value === null) {
+    value = resolveKey(resources['en'], key);
+  }
+  const result = (value !== undefined && value !== null) ? String(value) : key;
+  translationCache.set(cacheKey, result);
+  return result;
 }
 
-module.exports = { initI18n, t };
+function getAllStrings() {
+  if (!currentLang) initI18n();
+  return structuredClone(resources[currentLang] || resources['en']);
+}
+
+module.exports = { initI18n, t, getAllStrings };

@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, protocol, shell, clipboard, dialog } = require('electron');
 const path = require('path');
-const { initConfig, getConfig, setConfig } = require('./config');
-const { initI18n, t } = require('./i18n');
+const { initConfig, getConfig, setConfig, getBaseDataPath, ensureBaseDir } = require('./config');
+const { initI18n, t, getAllStrings } = require('./i18n');
 const { encrypt, decrypt } = require('./security');
 const { registerMailHandlers } = require('./mail/handlers');
 
@@ -14,18 +14,20 @@ let settingsWindow = null;
 let previewWindow = null;
 let refreshTimer = null;
 
-// 全局错误日志，方便收集运行时异常
-const LOG_PATH = (app && typeof app.getPath === 'function') ? path.join(app.getPath('userData'), 'secx-error.log') : path.join(os.tmpdir(), 'secx-error.log');
+function getLogPath() {
+  const base = getBaseDataPath();
+  return path.join(base, 'logs', 'secx-error.log');
+}
 
 process.on('uncaughtException', (err) => {
   const msg = `[uncaughtException ${new Date().toISOString()}] ${err && err.stack ? err.stack : String(err)}\n`;
-  try { fs.appendFileSync(LOG_PATH, msg); } catch (e) { /* ignore */ }
+  try { fs.appendFileSync(getLogPath(), msg); } catch (e) { /* ignore */ }
   console.error('UncaughtException:', err);
 });
 
 process.on('unhandledRejection', (reason) => {
   const msg = `[unhandledRejection ${new Date().toISOString()}] ${reason && reason.stack ? reason.stack : String(reason)}\n`;
-  try { fs.appendFileSync(LOG_PATH, msg); } catch (e) { /* ignore */ }
+  try { fs.appendFileSync(getLogPath(), msg); } catch (e) { /* ignore */ }
   console.error('UnhandledRejection:', reason);
 });
 
@@ -208,6 +210,7 @@ ipcMain.handle('config:set', (_, key, value) => {
   return true;
 });
 ipcMain.handle('i18n:t', (_, key) => t(key));
+ipcMain.handle('i18n:getAll', () => getAllStrings());
 ipcMain.handle('security:encrypt', (_, data) => encrypt(data));
 ipcMain.handle('security:decrypt', (_, data) => decrypt(data));
 ipcMain.handle('window:openSettings', () => openSettingsWindow());
@@ -281,21 +284,121 @@ ipcMain.handle('file:getInfo', async (_, filePath) => {
   }
 });
 
-ipcMain.handle('attachment:download', async (_, attachment) => {
-  const downloadsPath = app.getPath('downloads');
+function sanitizeFilename(name) {
+  return name.replace(/[<>:"/\\|?*]/g, '_');
+}
+
+ipcMain.handle('attachment:autoDownload', async (_, attachment) => {
+  try {
+    const sender = sanitizeFilename(attachment.sender || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+    const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
+
+    if (!fs.existsSync(filePath)) {
+      const contentBuffer = Buffer.from(attachment.content, 'base64');
+      const totalSize = contentBuffer.length;
+
+      if (totalSize > 0) {
+        const chunkSize = 1024 * 1024;
+
+        await new Promise((resolve, reject) => {
+          let written = 0;
+          const writeStream = fs.createWriteStream(filePath);
+          writeStream.on('error', reject);
+          writeStream.on('finish', resolve);
+
+          function writeChunk() {
+            let ok = true;
+            while (ok && written < totalSize) {
+              const end = Math.min(written + chunkSize, totalSize);
+              const chunk = contentBuffer.slice(written, end);
+              written = end;
+              const progress = Math.floor((written / totalSize) * 100);
+              mainWindow?.webContents.send('attachment:progress', {
+                id: attachment.id,
+                progress,
+                total: totalSize,
+                loaded: written
+              });
+              if (written < totalSize) {
+                ok = writeStream.write(chunk);
+              } else {
+                writeStream.end(chunk);
+                return;
+              }
+            }
+            if (!ok) {
+              writeStream.once('drain', writeChunk);
+            }
+          }
+          writeChunk();
+        });
+      } else {
+        fs.writeFileSync(filePath, contentBuffer);
+      }
+    }
+
+    shell.openPath(filePath);
+    return { success: true, path: filePath };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+ipcMain.handle('attachment:checkCache', async (_, attachment) => {
+  try {
+    const sender = sanitizeFilename(attachment.sender || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
+    if (fs.existsSync(filePath)) {
+      return { cached: true, path: filePath };
+    }
+    return { cached: false };
+  } catch (e) {
+    return { cached: false, error: e.message };
+  }
+});
+
+ipcMain.handle('attachment:openFolder', async (_, attachment) => {
+  try {
+    const sender = sanitizeFilename(attachment.sender || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+    shell.openPath(destDir);
+    return { success: true };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+ipcMain.handle('attachment:saveAs', async (_, attachment) => {
   const result = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: path.join(downloadsPath, attachment.filename),
-    filters: [
-      { name: '所有文件', extensions: ['*'] }
-    ]
+    defaultPath: sanitizeFilename(attachment.filename),
+    filters: [{ name: '所有文件', extensions: ['*'] }]
   });
-  
-  if (result.canceled) return false;
-  
+  if (result.canceled) return { canceled: true };
   try {
     const buffer = Buffer.from(attachment.content, 'base64');
     fs.writeFileSync(result.filePath, buffer);
-    return true;
+    return { success: true, path: result.filePath };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+ipcMain.handle('attachment:download', async (_, attachment) => {
+  try {
+    const sender = sanitizeFilename(attachment.sender || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+    const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
+
+    if (!fs.existsSync(filePath)) {
+      const buffer = Buffer.from(attachment.content, 'base64');
+      fs.writeFileSync(filePath, buffer);
+    }
+    return { success: true, path: filePath };
   } catch (e) {
     return { error: e.message };
   }

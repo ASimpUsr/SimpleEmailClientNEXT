@@ -1,6 +1,6 @@
 {
   "name": "simple-email-client-next",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "A lightweight cross-platform email client built with Electron",
   "main": "src/main/main.js",
   "author": "ASimpUsr",
@@ -13,18 +13,12 @@
     "build:setup": "electron-builder --win nsis"
   },
   "dependencies": {
-    "@google-cloud/local-auth": "^3.0.1",
     "@microsoft/microsoft-graph-client": "^3.0.7",
-    "domhandler": "^6.0.1",
-    "electron-store": "^11.0.2",
-    "gaxios": "^8.0.0",
     "googleapis": "^180.0.0",
-    "i18next": "^26.4.2",
     "imapflow": "^2.0.2",
     "mailparser": "^3.9.26",
     "nodemailer": "^10.0.9",
-    "squire-rte": "^2.4.8",
-    "uuid": "^14.0.2"
+    "squire-rte": "^2.4.8"
   },
   "devDependencies": {
     "electron": "^44.3.0",
@@ -81,9 +75,5 @@
       "smartUnpack": true
     },
     "extraResources": []
-  },
-  "overrides": {
-    "uuid": "^14.0.1",
-    "deepmerge-ts": "^8.0.0"
   }
 }

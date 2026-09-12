@@ -168,10 +168,12 @@
           </div>
 
           <div class="setting-item">
-            <label>
-              <input type="checkbox" id="settingDevTools">
-              <span data-i18n="settings.allowDevTools">允许邮件预览打开 DevTools</span>
-            </label>
+            <label data-i18n="settings.userDataPath">用户目录</label>
+            <div class="path-input-row">
+              <input type="text" id="settingUserDataPath" readonly>
+              <button id="btnSelectUserDataPath" data-i18n="settings.browse">浏览</button>
+            </div>
+            <p class="desc" data-i18n="settings.userDataPathDesc">附件、账户密钥和缓存文件将存储在此目录下</p>
           </div>
         </div>
 
@@ -214,7 +216,7 @@
           </div>
         </div>
       </div>
-      
+
       <div class="settings-actions">
         <button id="btnSettingsCancel" data-i18n="settings.cancel">取消</button>
         <button id="btnSettingsSave" class="primary-btn" data-i18n="settings.ok">保存</button>
@@ -240,7 +242,9 @@
   <!-- 添加账户弹窗 -->
   <div id="accountModal" class="modal hidden">
     <div class="modal-content account-modal">
-      <button class="modal-close account-modal-close" id="btnCloseAccountModal">&times;</button>
+      <button class="modal-close" id="btnCloseAccountModal">
+        <img src="assets/close.svg" alt="" style="width:20px;height:20px;">
+      </button>
       <h3 data-i18n="account.add">添加账户</h3>
       <div class="account-tabs">
         <button class="tab-btn active" data-tab="quick" data-i18n="account.quickLogin">快捷登录</button>
@@ -307,6 +311,9 @@
   <!-- 写邮件弹窗 -->
   <div id="composeModal" class="modal hidden">
     <div class="modal-content large">
+      <button class="modal-close" id="btnCloseCompose">
+        <img src="assets/close.svg" alt="" style="width:20px;height:20px;">
+      </button>
       <h3 data-i18n="menu.send">发送邮件</h3>
       <div class="form-group">
         <label data-i18n="mail.to">收件人</label>
@@ -408,11 +415,15 @@
   <!-- 关于弹窗 -->
   <div id="aboutModal" class="modal hidden">
     <div class="modal-content">
+      <button class="modal-close" id="btnCloseAboutHeader">
+        <img src="assets/close.svg" alt="" style="width:20px;height:20px;">
+      </button>
       <h3>Simple Email Client NEXT</h3>
       <p><span data-i18n="about.version">版本</span>：<span id="aboutVersion"></span></p>
       <p><span data-i18n="about.license">许可证</span>：GPL-3.0</p>
       <p><span data-i18n="about.author">作者</span>：ASimpUsr</p>
       <p data-i18n="common.basedOn">基于 Electron 构建</p>
+      <p><a href="#" id="linkRelease" data-i18n="about.getRelease">获取新版本</a></p>
       <button id="btnCloseAbout" data-i18n="common.close">关闭</button>
     </div>
   </div>

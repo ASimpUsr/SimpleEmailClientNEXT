@@ -13,6 +13,11 @@ const SCOPES = [
 let serverInstance = null;
 
 async function startGmailLogin() {
+  if (serverInstance) {
+    try { serverInstance.close(); } catch (e) { /* ignore */ }
+    serverInstance = null;
+  }
+
   const oauth2Client = new google.auth.OAuth2(CLIENT_ID, '', REDIRECT_URI);
 
   const authUrl = oauth2Client.generateAuthUrl({
@@ -58,6 +63,10 @@ async function startGmailLogin() {
           }
         });
       } catch (err) {
+        if (serverInstance) {
+          try { serverInstance.close(); } catch (e) { /* ignore */ }
+          serverInstance = null;
+        }
         reject(err);
       }
     });
@@ -96,79 +105,57 @@ async function listFolders(account) {
   }));
 }
 
-async function listMessages(account, folder = 'INBOX', page = 1, pageSize = 30) {
-  const gmail = await getGmailClient(account);
-  
-  let labelId = 'INBOX';
-  if (folder !== 'INBOX') {
-    const labels = await gmail.users.labels.list({ userId: 'me' });
-    const label = labels.data.labels.find(l => l.name === folder);
-    if (label) labelId = label.id;
-  }
-  
+function parseGmailMessage(msg, detail) {
+  const headers = detail.data.payload?.headers || [];
+  return {
+    uid: msg.id,
+    from: headers.find(h => h.name === 'From')?.value || '',
+    subject: headers.find(h => h.name === 'Subject')?.value || '',
+    date: headers.find(h => h.name === 'Date')?.value || '',
+    snippet: detail.data.snippet || ''
+  };
+}
+
+async function resolveLabelId(gmail, folder) {
+  if (folder === 'INBOX') return 'INBOX';
+  const labels = await gmail.users.labels.list({ userId: 'me' });
+  const label = labels.data.labels.find(l => l.name === folder);
+  return label ? label.id : 'INBOX';
+}
+
+async function fetchGmailMessages(gmail, folder, options) {
+  const labelId = await resolveLabelId(gmail, folder);
   const response = await gmail.users.messages.list({
     userId: 'me',
     labelIds: [labelId],
-    maxResults: pageSize,
-    pageToken: page > 1 ? String(page) : undefined
+    ...options
   });
-  
+
   const messages = await Promise.all(
     (response.data.messages || []).map(async (msg) => {
       const detail = await gmail.users.messages.get({ id: msg.id, userId: 'me', format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date'] });
-      const headers = detail.data.payload?.headers || [];
-      return {
-        uid: msg.id,
-        from: headers.find(h => h.name === 'From')?.value || '',
-        subject: headers.find(h => h.name === 'Subject')?.value || '',
-        date: headers.find(h => h.name === 'Date')?.value || '',
-        snippet: detail.data.snippet || ''
-      };
+      return parseGmailMessage(msg, detail);
     })
   );
-  
-  return {
-    messages,
-    nextPageToken: response.data.nextPageToken
-  };
+
+  return { messages, nextPageToken: response.data.nextPageToken };
+}
+
+async function listMessages(account, folder = 'INBOX', page = 1, pageSize = 30) {
+  const gmail = await getGmailClient(account);
+  return fetchGmailMessages(gmail, folder, {
+    maxResults: pageSize,
+    pageToken: page > 1 ? String(page) : undefined
+  });
 }
 
 async function searchMessages(account, folder = 'INBOX', query, page = 1, pageSize = 30) {
   const gmail = await getGmailClient(account);
-  
-  let labelId = 'INBOX';
-  if (folder !== 'INBOX') {
-    const labels = await gmail.users.labels.list({ userId: 'me' });
-    const label = labels.data.labels.find(l => l.name === folder);
-    if (label) labelId = label.id;
-  }
-  
-  const response = await gmail.users.messages.list({
-    userId: 'me',
-    labelIds: [labelId],
+  return fetchGmailMessages(gmail, folder, {
     q: query,
     maxResults: pageSize,
     pageToken: page > 1 ? String(page) : undefined
   });
-  
-  const messages = await Promise.all(
-    (response.data.messages || []).map(async (msg) => {
-      const detail = await gmail.users.messages.get({ id: msg.id, userId: 'me', format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date'] });
-      const headers = detail.data.payload?.headers || [];
-      return {
-        uid: msg.id,
-        from: headers.find(h => h.name === 'From')?.value || '',
-        subject: headers.find(h => h.name === 'Subject')?.value || '',
-        date: headers.find(h => h.name === 'Date')?.value || '',
-        snippet: detail.data.snippet || ''
-      };
-    })
-  );
-  
-  return {
-    messages,
-    nextPageToken: response.data.nextPageToken
-  };
 }
 
 async function getMessage(account, uid, folder) {

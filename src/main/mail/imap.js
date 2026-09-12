@@ -1,4 +1,5 @@
 const { ImapFlow } = require('imapflow');
+const { simpleParser } = require('mailparser');
 const { decrypt } = require('../security');
 const { getConfig } = require('../config');
 
@@ -97,9 +98,6 @@ async function listMessages(account, folder, page = 1, pageSize = 30) {
   }
 }
 
-const { simpleParser } = require('mailparser');
-
-// 替换 getMessage 函数
 async function getMessage(account, uid, folder = 'INBOX') {
   const client = createImapClient(account);
   try {

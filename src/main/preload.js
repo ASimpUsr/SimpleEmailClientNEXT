@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('secxAPI', {
 
   // 多语言
   t: (key) => ipcRenderer.invoke('i18n:t', key),
+  getAllStrings: () => ipcRenderer.invoke('i18n:getAll'),
 
   // 安全
   encrypt: (data) => ipcRenderer.invoke('security:encrypt', data),
@@ -29,8 +30,17 @@ contextBridge.exposeInMainWorld('secxAPI', {
   readFile: (path) => ipcRenderer.invoke('file:read', path),
   getFileInfo: (path) => ipcRenderer.invoke('file:getInfo', path),
 
-  // 附件下载
+  // 附件操作
   downloadAttachment: (attachment) => ipcRenderer.invoke('attachment:download', attachment),
+  autoDownloadAttachment: (attachment) => ipcRenderer.invoke('attachment:autoDownload', attachment),
+  checkAttachmentCache: (attachment) => ipcRenderer.invoke('attachment:checkCache', attachment),
+  openAttachmentFolder: (attachment) => ipcRenderer.invoke('attachment:openFolder', attachment),
+  saveAttachmentAs: (attachment) => ipcRenderer.invoke('attachment:saveAs', attachment),
+  onAttachmentProgress: (callback) => {
+    const handler = (_, data) => callback(data);
+    ipcRenderer.on('attachment:progress', handler);
+    return () => ipcRenderer.removeListener('attachment:progress', handler);
+  },
 
   // MailTo
   registerMailto: () => ipcRenderer.invoke('mailto:register'),
@@ -53,6 +63,7 @@ contextBridge.exposeInMainWorld('secxAPI', {
     sendMail: (accId, mail) => ipcRenderer.invoke('mail:sendMail', accId, mail),
     deleteMessage: (accId, uid) => ipcRenderer.invoke('mail:deleteMessage', accId, uid),
     moveMessage: (accId, uid, dest) => ipcRenderer.invoke('mail:moveMessage', accId, uid, dest),
+    getAttachmentContent: (accId, msgId, attId) => ipcRenderer.invoke('mail:getAttachmentContent', accId, msgId, attId),
 
     // Microsoft 登录
     startMicrosoftLogin: () => ipcRenderer.invoke('mail:microsoft:login'),

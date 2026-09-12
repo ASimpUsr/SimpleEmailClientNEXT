@@ -12,6 +12,7 @@
     "general": "常规",
     "security": "安全",
     "appearance": "外观",
+    "userFiles": "用户文件",
     "language": "界面语言",
     "languageSystem": "跟随系统",
     "theme": "主题",
@@ -22,7 +23,10 @@
     "refreshInterval": "刷新间隔（秒）",
     "mailtoRegister": "注册 MailTo 协议",
     "mailtoRegisterDesc": "注册后点击网页 mailto 链接将自动打开本程序",
-    "allowDevTools": "允许邮件预览打开 DevTools",
+    "mailPageSize": "邮件单页显示数量",
+    "userDataPath": "用户目录",
+    "userDataPathDesc": "附件、账户密钥和缓存文件将存储在此目录下",
+    "browse": "浏览",
     "cancel": "取消",
     "apply": "应用",
     "ok": "确定"
@@ -116,7 +120,8 @@
     "title": "关于",
     "version": "版本",
     "license": "许可证",
-    "author": "作者"
+    "author": "作者",
+    "getRelease": "获取新版本"
   },
   "editor": {
     "bold": "粗体",
@@ -171,5 +176,12 @@
     "accounts": "账户",
     "folders": "文件夹",
     "collapseExpand": "收缩/展开"
+  },
+  "compose": {
+    "closeConfirm": "确定放弃当前编辑的邮件？"
+  },
+  "attachment": {
+    "openFolder": "打开文件夹",
+    "saveAs": "另存为"
   }
 }

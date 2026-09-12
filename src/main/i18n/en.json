@@ -12,6 +12,7 @@
     "general": "General",
     "security": "Security",
     "appearance": "Appearance",
+    "userFiles": "User Files",
     "language": "Interface Language",
     "languageSystem": "Follow System",
     "theme": "Theme",
@@ -22,7 +23,10 @@
     "refreshInterval": "Refresh interval (seconds)",
     "mailtoRegister": "Register MailTo protocol",
     "mailtoRegisterDesc": "Registering makes mailto links open this app automatically",
-    "allowDevTools": "Allow DevTools in mail preview",
+    "mailPageSize": "Emails per page",
+    "userDataPath": "User Directory",
+    "userDataPathDesc": "Attachments, account keys and caches are stored here",
+    "browse": "Browse",
     "cancel": "Cancel",
     "apply": "Apply",
     "ok": "OK"
@@ -116,7 +120,8 @@
     "title": "About",
     "version": "Version",
     "license": "License",
-    "author": "Author"
+    "author": "Author",
+    "getRelease": "Get updates"
   },
   "editor": {
     "bold": "Bold",
@@ -171,5 +176,12 @@
     "accounts": "Accounts",
     "folders": "Folders",
     "collapseExpand": "Collapse/Expand"
+  },
+  "compose": {
+    "closeConfirm": "Discard this draft?"
+  },
+  "attachment": {
+    "openFolder": "Open folder",
+    "saveAs": "Save as"
   }
 }

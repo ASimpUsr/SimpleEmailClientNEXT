@@ -15,6 +15,30 @@ let pendingAttachments = [];
 let searchQuery = '';
 let starredMessages = new Set();
 let squireEditor = null;
+let i18nCache = null;
+let configCache = null;
+let messageCache = new Map();
+
+async function loadI18nCache() {
+  i18nCache = await window.secxAPI.getAllStrings();
+  return i18nCache;
+}
+
+async function loadConfigCache() {
+  configCache = await window.secxAPI.getConfig();
+  return configCache;
+}
+
+function $t(key) {
+  if (!i18nCache) return key;
+  const keys = key.split('.');
+  let cur = i18nCache;
+  for (const k of keys) {
+    if (cur == null) return key;
+    cur = cur[k];
+  }
+  return (cur != null) ? String(cur) : key;
+}
 
 // 缓存常用 DOM 元素
 const domCache = {};
@@ -28,8 +52,7 @@ function $(id) {
 
 // 加载星标
 async function loadStarred() {
-  const stored = await window.secxAPI.getConfig();
-  const arr = stored.general?.starredMessages;
+  const arr = configCache?.general?.starredMessages;
   starredMessages = new Set(arr || []);
 }
 
@@ -256,7 +279,8 @@ document.addEventListener('contextmenu', async (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const config = await window.secxAPI.getConfig();
+  const [config] = await Promise.all([window.secxAPI.getConfig(), loadI18nCache()]);
+  configCache = config;
   currentPageSize = config.general.mailPageSize || 50;
   currentTheme = config.general.theme || 'system';
   
@@ -268,10 +292,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadSettingsValues();
   setupAttachmentDownload();
   
-  window.secxAPI.onI18nChanged(() => applyI18n());
+  window.secxAPI.onI18nChanged(async () => {
+    await loadI18nCache();
+    applyI18n();
+  });
   window.secxAPI.onThemeChanged(async () => {
-    const cfg = await window.secxAPI.getConfig();
-    currentTheme = cfg.general.theme || 'system';
+    configCache = await window.secxAPI.getConfig();
+    currentTheme = configCache.general.theme || 'system';
     applyTheme(currentTheme);
     if (currentMailUid) {
       loadMessageDetail(currentMailUid);
@@ -297,39 +324,44 @@ function applyTheme(theme) {
 }
 
 async function applyI18n() {
-  const elements = document.querySelectorAll('[data-i18n]');
-  for (const el of elements) {
+  const elements = Array.from(document.querySelectorAll('[data-i18n]'));
+  elements.forEach(el => {
     const key = el.getAttribute('data-i18n');
     const fallbackText = el.textContent.trim();
-    const translated = await window.secxAPI.t(key);
+    const translated = $t(key);
     el.textContent = translated === key ? fallbackText : translated;
-  }
+  });
 
-  const titleElements = document.querySelectorAll('[data-i18n-title]');
-  for (const el of titleElements) {
+  const titleElements = Array.from(document.querySelectorAll('[data-i18n-title]'));
+  titleElements.forEach(el => {
     const key = el.getAttribute('data-i18n-title');
     const fallbackTitle = el.getAttribute('title') || '';
-    const translated = await window.secxAPI.t(key);
+    const translated = $t(key);
     el.setAttribute('title', translated === key ? fallbackTitle : translated);
-  }
+  });
 
-  document.title = await window.secxAPI.t('appName');
-  document.getElementById('appTitle').textContent = await window.secxAPI.t('appName');
+  document.title = $t('appName');
+  document.getElementById('appTitle').textContent = $t('appName');
 }
 
 function loadSettingsValues() {
-  window.secxAPI.getConfig().then(config => {
+  const applyConfig = (config) => {
     document.getElementById('settingLanguage').value = config.general.language || 'system';
     document.getElementById('settingTheme').value = config.general.theme || 'system';
     document.getElementById('settingAutoRefresh').checked = config.general.autoRefresh !== false;
     document.getElementById('settingRefreshInterval').value = config.general.refreshInterval || 300;
     document.getElementById('settingMailPageSize').value = config.general.mailPageSize || 30;
     document.getElementById('settingMailto').checked = config.general.mailtoEnabled || false;
-    document.getElementById('settingDevTools').checked = config.general.allowDevTools || false;
     document.getElementById('settingEncryptCred').checked = config.security.encryptCredentials !== false;
     document.getElementById('settingMicrosoftSSL').checked = config.security.microsoftLoginSSL || false;
     document.getElementById('settingMailJS').checked = config.security.allowMailJavaScript || false;
-  });
+    document.getElementById('settingUserDataPath').value = config.general.userDataPath || '';
+  };
+  if (configCache) {
+    applyConfig(configCache);
+  } else {
+    window.secxAPI.getConfig().then(applyConfig);
+  }
 }
 
 function bindEvents() {
@@ -723,8 +755,7 @@ let loginCancelled = false;
   });
 
   document.getElementById('btnCancelSend').addEventListener('click', () => {
-    document.getElementById('composeModal').classList.add('hidden');
-    pendingAttachments = [];
+    closeComposeModal();
   });
 
   document.getElementById('btnDelete').addEventListener('click', async () => {
@@ -830,6 +861,7 @@ let loginCancelled = false;
 
   document.getElementById('btnCloseSettings').addEventListener('click', () => {
     document.getElementById('settingsPanel').classList.add('hidden');
+    loadSettingsValues();
   });
 
   document.getElementById('btnSettingsCancel').addEventListener('click', () => {
@@ -845,10 +877,10 @@ let loginCancelled = false;
       'general.refreshInterval': parseInt(document.getElementById('settingRefreshInterval').value) || 300,
       'general.mailPageSize': parseInt(document.getElementById('settingMailPageSize').value) || 30,
       'general.mailtoEnabled': document.getElementById('settingMailto').checked,
-      'general.allowDevTools': document.getElementById('settingDevTools').checked,
       'security.encryptCredentials': document.getElementById('settingEncryptCred').checked,
       'security.microsoftLoginSSL': document.getElementById('settingMicrosoftSSL').checked,
-      'security.allowMailJavaScript': document.getElementById('settingMailJS').checked
+      'security.allowMailJavaScript': document.getElementById('settingMailJS').checked,
+      'general.userDataPath': document.getElementById('settingUserDataPath').value
     };
 
     for (const [key, value] of Object.entries(settings)) {
@@ -883,9 +915,73 @@ let loginCancelled = false;
     document.getElementById('aboutVersion').textContent = await window.secxAPI.getAppVersion();
     document.getElementById('aboutModal').classList.remove('hidden');
   });
+  document.getElementById('btnCloseAboutHeader').addEventListener('click', () => {
+    document.getElementById('aboutModal').classList.add('hidden');
+  });
   document.getElementById('btnCloseAbout').addEventListener('click', () => {
     document.getElementById('aboutModal').classList.add('hidden');
   });
+  document.getElementById('linkRelease').addEventListener('click', (e) => {
+    e.preventDefault();
+    window.secxAPI.openExternal('https://github.com/ASimpUsr/SimpleEmailClientNEXT/releases');
+  });
+
+  document.getElementById('btnSelectUserDataPath').addEventListener('click', async () => {
+    try {
+      const folder = await window.secxAPI.selectFolder();
+      if (folder) document.getElementById('settingUserDataPath').value = folder;
+    } catch (e) { /* ignore */ }
+  });
+
+  document.getElementById('btnCloseCompose').addEventListener('click', () => {
+    closeComposeModal();
+  });
+
+  // Esc 关闭弹窗 / 设置面板
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const panelIds = ['settingsPanel', 'accountModal', 'composeModal', 'aboutModal', 'moveModal'];
+    for (const id of panelIds) {
+      const el = document.getElementById(id);
+      if (!el.classList.contains('hidden')) {
+        if (id === 'composeModal') { closeComposeModal(); e.preventDefault(); break; }
+        el.classList.add('hidden');
+        if (id === 'settingsPanel') loadSettingsValues();
+        e.preventDefault();
+        break;
+      }
+    }
+  });
+
+  // 点击遮罩关闭弹窗
+  document.getElementById('settingsPanel').addEventListener('click', function(e) {
+    if (e.target === this) { this.classList.add('hidden'); loadSettingsValues(); }
+  });
+  document.getElementById('accountModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.add('hidden');
+  });
+  document.getElementById('aboutModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.add('hidden');
+  });
+  document.getElementById('moveModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.add('hidden');
+  });
+}
+
+function hasComposeContent() {
+  const hasBody = squireEditor && squireEditor.getHTML().replace(/<[^>]*>/g, '').trim().length > 0;
+  const hasSubject = !!document.getElementById('composeSubject').value.trim();
+  const hasRecipient = !!document.getElementById('composeTo').value.trim();
+  return hasBody || hasSubject || hasRecipient || pendingAttachments.length > 0;
+}
+
+async function closeComposeModal() {
+  if (hasComposeContent()) {
+    const confirmed = confirm(await window.secxAPI.t('compose.closeConfirm') || '确定放弃当前编辑的邮件？');
+    if (!confirmed) return;
+  }
+  document.getElementById('composeModal').classList.add('hidden');
+  pendingAttachments = [];
 }
 
 function renderAttachments() {
@@ -1058,34 +1154,55 @@ async function renderMessages(messages) {
 
   const noSenderText = await window.secxAPI.t('common.noSender');
   const noSubjectText = await window.secxAPI.t('common.noSubject');
+  const frag = document.createDocumentFragment();
 
   messages.forEach(msg => {
     const div = document.createElement('div');
     div.className = 'mail-item';
-    if (starredMessages.has(msg.uid)) div.classList.add('starred');
+    const isStarred = starredMessages.has(msg.uid);
+    if (isStarred) div.classList.add('starred');
     div.dataset.uid = msg.uid;
-    div.innerHTML = `
-      <div class="from">${starredMessages.has(msg.uid) ? '⭐ ' : ''}${escapeHtml(msg.from || noSenderText)}</div>
-      <div class="subject">${escapeHtml(msg.subject || noSubjectText)}</div>
-      <div class="date">${msg.date || ''}</div>
-    `;
-    div.addEventListener('click', () => {
-      document.querySelectorAll('.mail-item').forEach(m => m.classList.remove('active'));
-      div.classList.add('active');
-      selectedMessage = msg;
-      loadMessageDetail(msg.uid);
-    });
 
-    div.addEventListener('dblclick', async () => {
-      const detail = await window.secxAPI.mail.getMessage(currentAccountId, msg.uid, currentFolder);
-      if (!detail) {
-        alert(await window.secxAPI.t('mail.detailFailed'));
-        return;
-      }
-      window.secxAPI.openPreview(detail);
-    });
-    list.appendChild(div);
+    const fromEl = document.createElement('div');
+    fromEl.className = 'from';
+    fromEl.textContent = (isStarred ? '⭐ ' : '') + (msg.from || noSenderText);
+
+    const subjectEl = document.createElement('div');
+    subjectEl.className = 'subject';
+    subjectEl.textContent = msg.subject || noSubjectText;
+
+    const dateEl = document.createElement('div');
+    dateEl.className = 'date';
+    dateEl.textContent = msg.date || '';
+
+    div.appendChild(fromEl);
+    div.appendChild(subjectEl);
+    div.appendChild(dateEl);
+    frag.appendChild(div);
   });
+
+  list.appendChild(frag);
+
+  list.onclick = function(e) {
+    const item = e.target.closest('.mail-item');
+    if (!item) return;
+    document.querySelectorAll('.mail-item').forEach(m => m.classList.remove('active'));
+    item.classList.add('active');
+    selectedMessage = messages.find(m => m.uid === item.dataset.uid);
+    if (selectedMessage) loadMessageDetail(selectedMessage.uid);
+  };
+
+  list.ondblclick = async function(e) {
+    const item = e.target.closest('.mail-item');
+    if (!item) return;
+    const uid = item.dataset.uid;
+    const detail = await window.secxAPI.mail.getMessage(currentAccountId, uid, currentFolder);
+    if (!detail) {
+      alert(await window.secxAPI.t('mail.detailFailed'));
+      return;
+    }
+    window.secxAPI.openPreview(detail);
+  };
 }
 
 function renderPagination() {
@@ -1139,93 +1256,199 @@ function renderPagination() {
   });
 }
 
+let activeLoadUid = null;
+
 async function loadMessageDetail(uid) {
   currentMailUid = uid;
+  activeLoadUid = uid;
   updateStarIcon();
+
+  const contentEl = document.getElementById('mailContent');
+  const subjectEl = document.getElementById('mailSubject');
+  const fromEl = document.getElementById('mailFrom');
+  const dateEl = document.getElementById('mailDate');
+
+  const cached = messageCache.get(uid);
+  if (cached) {
+    if (activeLoadUid !== uid) return;
+    renderMessageDetail(cached, contentEl, subjectEl, fromEl, dateEl);
+    return;
+  }
+
+  subjectEl.textContent = $t('common.loading');
+  fromEl.textContent = '';
+  dateEl.textContent = '';
+  contentEl.innerHTML = `<div class="mail-loading"></div>`;
+
   try {
     const msg = await window.secxAPI.mail.getMessage(currentAccountId, uid, currentFolder);
+    messageCache.set(uid, msg);
+    if (activeLoadUid !== uid) return;
     console.log('Mail detail loaded, attachments:', msg.attachments);
-    document.getElementById('mailSubject').textContent = msg.subject || '';
-    document.getElementById('mailFrom').textContent = msg.from || '';
-    document.getElementById('mailDate').textContent = msg.date || '';
-    
-    const contentEl = document.getElementById('mailContent');
-    const config = await window.secxAPI.getConfig();
-
-    let attachmentsHtml = '';
-    if (msg.attachments && msg.attachments.length > 0) {
-      attachmentsHtml = `<div class="attachments" style="margin-bottom:12px;"><strong>${await window.secxAPI.t('mail.attachmentsCount')}：</strong><ul style="list-style:none;padding:0;margin:4px 0;">`;
-      msg.attachments.forEach((att, idx) => {
-        attachmentsHtml += `<li style="padding:4px 0;"><a href="#" class="attachment-link" data-index="${idx}" onclick="return false;" style="color:#0066cc;cursor:pointer;text-decoration:underline;">📎 ${escapeHtml(att.filename)} (${formatSize(att.size)})</a></li>`;
-      });
-      attachmentsHtml += '</ul></div>';
-    }
-    
-    const iframe = document.createElement('iframe');
-    iframe.sandbox = config.security.allowMailJavaScript ? 'allow-same-origin' : '';
-    iframe.style.width = '100%';
-    iframe.style.height = 'calc(100% - 20px)';
-    iframe.style.border = 'none';
-    
-    if (!config.general.allowDevTools) {
-      iframe.addEventListener('contextmenu', e => e.preventDefault());
-    }
-
-    const body = msg.html || msg.text || `<p>${await window.secxAPI.t('common.noContent')}</p>`;
-    const isDark = document.body.classList.contains('dark');
-    const bgColor = isDark ? '#1e1e20' : '#fff';
-    const textColor = isDark ? '#e0e0e0' : '#333';
-    const linkColor = isDark ? '#4da6ff' : '#0066cc';
-    
-    const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><base target="_blank"><style>
-      body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:${bgColor};color:${textColor};}
-      img{max-width:100%;}
-      a{color:${linkColor};}
-    </style></head><body>${body}</body></html>`;
-    iframe.srcdoc = doc;
-    contentEl.innerHTML = attachmentsHtml;
-    contentEl.appendChild(iframe);
+    renderMessageDetail(msg, contentEl, subjectEl, fromEl, dateEl);
   } catch (e) {
-    document.getElementById('mailContent').innerHTML = `<div style="padding:20px;color:#d13438;">${await window.secxAPI.t('error.previewFailed')}：${e.message}</div>`;
+    if (activeLoadUid !== uid) return;
+    contentEl.innerHTML = `<div style="padding:20px;color:#d13438;">${$t('error.previewFailed')}: ${e.message}</div>`;
   }
 }
 
-// 附件下载事件委托（在 DOMContentLoaded 中注册一次）
+function renderMessageDetail(msg, contentEl, subjectEl, fromEl, dateEl) {
+  subjectEl.textContent = msg.subject || '';
+  fromEl.textContent = msg.from || '';
+  dateEl.textContent = msg.date || '';
+
+  let attachmentsHtml = '';
+  if (msg.attachments && msg.attachments.length > 0) {
+    attachmentsHtml = `<div class="attachments" style="margin-bottom:12px;"><strong>${$t('mail.attachmentsCount')}:</strong><ul style="list-style:none;padding:0;margin:4px 0;">`;
+    msg.attachments.forEach((att, idx) => {
+      attachmentsHtml += `<li style="padding:4px 0;"><a href="#" class="attachment-link" data-index="${idx}" onclick="return false;" style="color:#0066cc;cursor:pointer;text-decoration:underline;">📎 ${escapeHtml(att.filename)} (${formatSize(att.size)})</a></li>`;
+    });
+    attachmentsHtml += '</ul></div>';
+  }
+
+  const iframe = document.createElement('iframe');
+  const cfg = configCache || {};
+  iframe.sandbox = (cfg.security && cfg.security.allowMailJavaScript) ? 'allow-same-origin' : '';
+  iframe.style.width = '100%';
+  iframe.style.height = 'calc(100% - 20px)';
+  iframe.style.border = 'none';
+  iframe.addEventListener('contextmenu', e => e.preventDefault());
+
+  const body = msg.html || msg.text || `<p>${$t('common.noContent')}</p>`;
+  const isDark = document.body.classList.contains('dark');
+  const bgColor = isDark ? '#1e1e20' : '#fff';
+  const textColor = isDark ? '#e0e0e0' : '#333';
+  const linkColor = isDark ? '#4da6ff' : '#0066cc';
+
+  const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><base target="_blank"><style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:${bgColor};color:${textColor};}
+    img{max-width:100%;}
+    a{color:${linkColor};}
+  </style></head><body>${body}</body></html>`;
+  iframe.srcdoc = doc;
+  contentEl.innerHTML = attachmentsHtml;
+  contentEl.appendChild(iframe);
+}
+
+function getAttachmentSender() {
+  const from = document.getElementById('mailFrom').textContent;
+  const match = from.match(/<?([^>\s]+@[^>\s]+)>?/);
+  return match ? match[1] : from || '';
+}
+
+async function resolveAttachmentContent(att) {
+  if (att.content) return att;
+  const msg = messageCache.get(currentMailUid);
+  const result = await window.secxAPI.mail.getAttachmentContent(currentAccountId, msg.uid, att.id);
+  if (result && result.content) {
+    const full = { ...att, content: result.content, contentType: result.contentType };
+    const idx = msg.attachments.findIndex(a => a === att);
+    if (idx >= 0) msg.attachments[idx] = full;
+    return full;
+  }
+  return null;
+}
+
 function setupAttachmentDownload() {
   const contentEl = document.getElementById('mailContent');
+
+  function cleanupProgress(link, originalText, listener) {
+    if (listener) listener();
+    const bar = link.parentNode?.querySelector('.attachment-progress');
+    if (bar) bar.remove();
+    link.textContent = originalText;
+  }
+
   contentEl.addEventListener('click', async (e) => {
     const link = e.target.closest('.attachment-link');
     if (!link) return;
-    
     e.preventDefault();
     const idx = parseInt(link.dataset.index);
-    
-    // 获取当前邮件的附件
-    const msg = await window.secxAPI.mail.getMessage(currentAccountId, currentMailUid, currentFolder);
-    const att = msg.attachments[idx];
+
+    const msg = messageCache.get(currentMailUid);
+    let att = msg ? msg.attachments[idx] : null;
     if (!att) return;
-    
+
     const originalText = link.textContent;
-    link.textContent = await window.secxAPI.t('mail.downloading');
+    const sender = getAttachmentSender();
+
+    const progressBar = document.createElement('div');
+    progressBar.className = 'attachment-progress';
+    link.parentNode.appendChild(progressBar);
+
+    const unsub = window.secxAPI.onAttachmentProgress((data) => {
+      if (data.id === att.id) {
+        progressBar.style.width = data.progress + '%';
+        link.textContent = originalText + ' (' + data.progress + '%)';
+      }
+    });
+
     try {
-      const result = await window.secxAPI.downloadAttachment(att);
-      if (result === true) {
-        link.textContent = await window.secxAPI.t('mail.downloaded');
-      } else if (result && result.error) {
-        link.textContent = originalText;
-        alert((await window.secxAPI.t('mail.downloadFailed')) + ': ' + result.error);
-      } else {
-        link.textContent = originalText;
+      const cache = await window.secxAPI.checkAttachmentCache({ filename: att.filename, sender });
+      if (cache.cached) {
+        window.secxAPI.autoDownloadAttachment({ filename: att.filename, sender, content: '' });
+        cleanupProgress(link, originalText, unsub);
+        return;
+      }
+
+      att = await resolveAttachmentContent(att);
+      if (!att) throw new Error('无法获取附件');
+      const result = await window.secxAPI.autoDownloadAttachment({ ...att, sender });
+      if (result.error) {
+        alert($t('mail.downloadFailed') + ': ' + result.error);
       }
     } catch (err) {
-      link.textContent = originalText;
-      alert((await window.secxAPI.t('mail.downloadFailed')) + ': ' + err.message);
+      alert($t('mail.downloadFailed') + ': ' + err.message);
     }
-    setTimeout(() => {
-      link.textContent = originalText;
-    }, 2000);
+    setTimeout(() => cleanupProgress(link, originalText, unsub), 1500);
+  });
+
+  contentEl.addEventListener('contextmenu', async (e) => {
+    const link = e.target.closest('.attachment-link');
+    if (!link) return;
+    e.preventDefault();
+    const idx = parseInt(link.dataset.index);
+
+    const msg = messageCache.get(currentMailUid);
+    const att = msg ? msg.attachments[idx] : null;
+    if (!att) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'context-menu';
+    menu.style.cssText = 'position:fixed;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.15);padding:4px 0;min-width:150px;';
+    menu.style.left = e.clientX + 'px';
+    menu.style.top = e.clientY + 'px';
+
+    const tOpenFolder = $t('attachment.openFolder');
+    const tSaveAs = $t('attachment.saveAs');
+
+    const items = [
+      { text: tOpenFolder, action: async () => { await window.secxAPI.openAttachmentFolder({ ...att, sender: getAttachmentSender() }); } },
+      { text: tSaveAs, action: async () => {
+        const full = await resolveAttachmentContent(att);
+        if (full) await window.secxAPI.saveAttachmentAs({ ...full, sender: getAttachmentSender() });
+      } }
+    ];
+
+    items.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'context-menu-item';
+      div.style.cssText = 'padding:8px 16px;cursor:pointer;font-size:13px;';
+      div.textContent = item.text;
+      div.addEventListener('mouseenter', () => { div.style.background = '#f0f0f0'; });
+      div.addEventListener('mouseleave', () => { div.style.background = ''; });
+      div.addEventListener('click', () => { item.action(); closeContextMenu(); });
+      menu.appendChild(div);
+    });
+
+    document.body.appendChild(menu);
+    closeContextMenu = () => { if (menu.parentNode) menu.remove(); };
+    document.addEventListener('click', closeContextMenu, { once: true });
+    document.addEventListener('contextmenu', closeContextMenu, { once: true });
   });
 }
+
+let closeContextMenu = () => {};
 
 function formatSize(bytes) {
   if (!bytes || bytes < 1024) return bytes + ' B';
