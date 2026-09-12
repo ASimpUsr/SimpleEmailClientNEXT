@@ -1,7 +1,6 @@
 # Simple Email Client NEXT
 
-[![Electron](https://img.shields.io/badge/Electron-43.3.0-47848F?style=flat&logo=electron)](https://www.electronjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat&logo=node.js)](https://nodejs.org/)
+[![Electron](https://img.shields.io/badge/Electron-44.3.0-47848F?style=flat&logo=electron)](https://www.electronjs.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0-orange?style=flat)](LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/ASimpUsr/SimpleEmailClientNEXT?include_prereleases&style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/releases)
 [![GitHub stars](https://img.shields.io/github/stars/ASimpUsr/SimpleEmailClientNEXT?style=flat)](https://github.com/ASimpUsr/SimpleEmailClientNEXT/stargazers)
