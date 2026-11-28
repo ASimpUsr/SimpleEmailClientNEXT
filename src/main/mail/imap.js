@@ -38,165 +38,176 @@ async function createImapClient(account) {
   return new ImapFlow(options);
 }
 
-async function listFolders(account) {
-  const client = await createImapClient(account);
-  try {
-    await client.connect();
-    const tree = await client.listTree();
-    const folders = [];
-    
-    function traverse(node, pathPrefix = '') {
-      if (node.path) {
-        folders.push({
-          name: node.name,
-          path: node.path,
-          delimiter: node.delimiter
-        });
-      }
-      if (node.folders) {
-        node.folders.forEach(child => traverse(child, node.path));
-      }
-    }
-    traverse(tree);
-    return folders;
-  } finally {
-    await client.close();
+// 按账户复用已连接的 ImapFlow，避免每次操作重复握手
+const clients = new Map();
+
+async function getConnectedClient(account) {
+  const key = account.id || `${account.email}:${account.imap.host}`;
+  let client = clients.get(key);
+
+  if (client && client.usable) {
+    return client;
+  }
+
+  // 旧的不可用连接先清理
+  if (client) {
+    clients.delete(key);
+    try { await client.close(); } catch (err) { /* ignore */ }
+  }
+
+  client = await createImapClient(account);
+  clients.set(key, client);
+
+  // 断开或出错后移除缓存，下次操作自动重建
+  client.on('close', () => {
+    if (clients.get(key) === client) clients.delete(key);
+  });
+  client.on('error', () => {
+    if (clients.get(key) === client) clients.delete(key);
+  });
+
+  await client.connect();
+  return client;
+}
+
+// 关闭所有复用连接（应用退出时调用）
+async function closeAllClients() {
+  const arr = Array.from(clients.values());
+  clients.clear();
+  for (const client of arr) {
+    try { await client.close(); } catch (err) { /* ignore */ }
   }
 }
 
-async function listMessages(account, folder, page = 1, pageSize = 30) {
-  const client = await createImapClient(account);
-  try {
-    await client.connect();
-    const lock = await client.getMailboxLock(folder);
-    try {
-      const total = client.mailbox.exists;
-      const start = Math.max(1, total - (page * pageSize) + 1);
-      const end = total - ((page - 1) * pageSize);
-      
-      if (start > end) return [];
-      
-      const messages = [];
-      for await (const msg of client.fetch(`${start}:${end}`, {
-        envelope: true,
-        uid: true,
-        internalDate: true
-      })) {
-        messages.push({
-          uid: msg.uid.toString(),
-          subject: msg.envelope.subject,
-          from: msg.envelope.from?.[0]?.address || '',
-          date: msg.internalDate?.toLocaleString() || '',
-          received: msg.internalDate?.getTime() || 0
-        });
-      }
-      return messages.reverse();
-    } finally {
-      lock.release();
+async function listFolders(account) {
+  const client = await getConnectedClient(account);
+  const tree = await client.listTree();
+  const folders = [];
+  
+  function traverse(node, pathPrefix = '') {
+    if (node.path) {
+      folders.push({
+        name: node.name,
+        path: node.path,
+        delimiter: node.delimiter
+      });
     }
+    if (node.folders) {
+      node.folders.forEach(child => traverse(child, node.path));
+    }
+  }
+  traverse(tree);
+  return folders;
+}
+
+async function listMessages(account, folder, page = 1, pageSize = 30) {
+  const client = await getConnectedClient(account);
+  const lock = await client.getMailboxLock(folder);
+  try {
+    const total = client.mailbox.exists;
+    const start = Math.max(1, total - (page * pageSize) + 1);
+    const end = total - ((page - 1) * pageSize);
+    
+    if (start > end) return [];
+    
+    const messages = [];
+    for await (const msg of client.fetch(`${start}:${end}`, {
+      envelope: true,
+      uid: true,
+      internalDate: true
+    })) {
+      messages.push({
+        uid: msg.uid.toString(),
+        subject: msg.envelope.subject,
+        from: msg.envelope.from?.[0]?.address || '',
+        date: msg.internalDate?.toLocaleString() || '',
+        received: msg.internalDate?.getTime() || 0
+      });
+    }
+    return messages.reverse();
   } finally {
-    await client.close();
+    lock.release();
   }
 }
 
 async function getMessage(account, uid, folder = 'INBOX') {
-  const client = await createImapClient(account);
+  const client = await getConnectedClient(account);
+  const lock = await client.getMailboxLock(folder);
   try {
-    await client.connect();
-    const lock = await client.getMailboxLock(folder);
-    try {
-      const { content } = await client.download(uid);
-      const parsed = await simpleParser(content);
-      
-      return {
-        uid: uid,
-        subject: parsed.subject || '',
-        from: parsed.from?.text || '',
-        date: parsed.date?.toLocaleString() || '',
-        html: parsed.html || '',
-        text: parsed.text || '',
-        attachments: (parsed.attachments || []).map(att => ({
-          filename: att.filename,
-          content: att.content ? att.content.toString('base64') : '',
-          contentType: att.contentType,
-          size: att.size
-        }))
-      };
-    } finally {
-      lock.release();
-    }
+    const { content } = await client.download(uid);
+    const parsed = await simpleParser(content);
+    
+    return {
+      uid: uid,
+      subject: parsed.subject || '',
+      from: parsed.from?.text || '',
+      date: parsed.date?.toLocaleString() || '',
+      html: parsed.html || '',
+      text: parsed.text || '',
+      attachments: (parsed.attachments || []).map(att => ({
+        filename: att.filename,
+        content: att.content ? att.content.toString('base64') : '',
+        contentType: att.contentType,
+        size: att.size
+      }))
+    };
   } finally {
-    await client.close();
+    lock.release();
   }
 }
 
 async function deleteMessage(account, uid, folder = 'INBOX') {
-  const client = await createImapClient(account);
+  const client = await getConnectedClient(account);
+  const lock = await client.getMailboxLock(folder);
   try {
-    await client.connect();
-    const lock = await client.getMailboxLock(folder);
-    try {
-      await client.messageDelete(uid);
-      return true;
-    } finally {
-      lock.release();
-    }
+    await client.messageDelete(uid);
+    return true;
   } finally {
-    await client.close();
+    lock.release();
   }
 }
 
 async function moveMessage(account, uid, destination) {
-  const client = await createImapClient(account);
+  const client = await getConnectedClient(account);
+  const lock = await client.getMailboxLock('INBOX');
   try {
-    await client.connect();
-    const lock = await client.getMailboxLock('INBOX');
-    try {
-      await client.messageMove(uid, destination);
-      return true;
-    } finally {
-      lock.release();
-    }
+    await client.messageMove(uid, destination);
+    return true;
   } finally {
-    await client.close();
+    lock.release();
   }
 }
 
 async function searchMessages(account, folder, query, page = 1, pageSize = 30) {
-  const client = await createImapClient(account);
+  const client = await getConnectedClient(account);
+  const lock = await client.getMailboxLock(folder);
   try {
-    await client.connect();
-    const lock = await client.getMailboxLock(folder);
-    try {
-      const searchResults = await client.search({ text: query, uid: true });
-      if (!searchResults || searchResults.length === 0) return [];
-      
-      const start = Math.max(0, searchResults.length - (page * pageSize));
-      const end = searchResults.length - ((page - 1) * pageSize);
-      const pageUids = searchResults.slice(start, end);
-      
-      if (pageUids.length === 0) return [];
-      
-      const messages = [];
-      for await (const msg of client.fetch({ uid: pageUids }, {
-        envelope: true,
-        uid: true,
-        internalDate: true
-      })) {
-        messages.push({
-          uid: msg.uid.toString(),
-          subject: msg.envelope.subject,
-          from: msg.envelope.from?.[0]?.address || '',
-          date: msg.internalDate?.toLocaleString() || '',
-          received: msg.internalDate?.getTime() || 0
-        });
-      }
-      return messages.reverse();
-    } finally {
-      lock.release();
+    const searchResults = await client.search({ text: query, uid: true });
+    if (!searchResults || searchResults.length === 0) return [];
+    
+    const start = Math.max(0, searchResults.length - (page * pageSize));
+    const end = searchResults.length - ((page - 1) * pageSize);
+    const pageUids = searchResults.slice(start, end);
+    
+    if (pageUids.length === 0) return [];
+    
+    const messages = [];
+    for await (const msg of client.fetch({ uid: pageUids }, {
+      envelope: true,
+      uid: true,
+      internalDate: true
+    })) {
+      messages.push({
+        uid: msg.uid.toString(),
+        subject: msg.envelope.subject,
+        from: msg.envelope.from?.[0]?.address || '',
+        date: msg.internalDate?.toLocaleString() || '',
+        received: msg.internalDate?.getTime() || 0
+      });
     }
+    return messages.reverse();
   } finally {
-    await client.close();
+    lock.release();
   }
 }
 
@@ -207,5 +218,6 @@ module.exports = {
   getMessage,
   deleteMessage,
   moveMessage,
+  closeAllClients,
   isNeteaseEmail
 };

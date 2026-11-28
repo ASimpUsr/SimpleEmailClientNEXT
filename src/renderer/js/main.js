@@ -84,6 +84,7 @@
         loadingDetail: false,
         detailError: '',
         attProgress: {},
+        remoteBlocked: false,
 
         // 主题
         currentTheme: 'system',
@@ -189,15 +190,34 @@
       mailHtml() {
         const msg = this.currentMessage;
         if (!msg) return '';
-        const body = msg.html || msg.text || '<p>' + this.t('common.noContent') + '</p>';
+        let body = msg.html;
+        if (!body) {
+          body = '<p style="white-space:pre-wrap;">' + this.escapeHtml(msg.text || this.t('common.noContent')) + '</p>';
+        }
+        // 远程内容未放行时用 CSP 屏蔽（防跟踪像素/远程图片/样式）
+        const csp = this.remoteBlocked && this.hasRemoteContent
+          ? '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: cid:; style-src \'unsafe-inline\'; font-src data:;">'
+          : '';
         return (
-          '<!DOCTYPE html><html><head><meta charset="UTF-8"><base target="_blank"><style>' +
+          '<!DOCTYPE html><html><head><meta charset="UTF-8">' + csp + '<base target="_blank"><style>' +
           ':root{color-scheme:light;}' +
           'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:#fff;color:#333;}' +
           'img{max-width:100%;}' +
           'a{color:#0066cc;}' +
           '</style></head><body>' + body + '</body></html>'
         );
+      },
+
+      hasRemoteContent() {
+        const msg = this.currentMessage;
+        if (!msg || !msg.html) return false;
+        return /(?:src|href)\s*=\s*["']?https?:\/\//i.test(msg.html) ||
+          /url\(\s*["']?https?:\/\//i.test(msg.html) ||
+          /@import\s+["']https?:\/\//i.test(msg.html);
+      },
+
+      remoteBannerVisible() {
+        return this.remoteBlocked && this.hasRemoteContent;
       },
 
       iframeSandbox() {
@@ -274,6 +294,19 @@
         if (bytes < 1024) return bytes + ' B';
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+      },
+
+      escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      },
+
+      showRemoteContent() {
+        this.remoteBlocked = false;
       },
 
       getContentType(filename) {
@@ -522,7 +555,7 @@
           alert(this.t('mail.detailFailed'));
           return;
         }
-        window.secxAPI.openPreview(detail);
+        window.secxAPI.openPreview({ ...detail, accountId: this.currentAccountId });
       },
 
       removeMessageFromList(uid) {
@@ -552,6 +585,7 @@
         if (cached) {
           if (activeLoadUid !== uid) return;
           this.currentMessage = cached;
+          this.remoteBlocked = true;
           this.loadingDetail = false;
           return;
         }
@@ -571,6 +605,7 @@
           messageCache.set(uid, msg);
           if (activeLoadUid !== uid) return;
           this.currentMessage = msg;
+          this.remoteBlocked = true;
         } catch (e) {
           if (activeLoadUid !== uid) return;
           this.detailError = this.t('error.previewFailed') + ': ' + cleanIpcError(e);
@@ -601,10 +636,8 @@
       },
 
       // ---------- 附件 ----------
-      getAttachmentSender() {
-        const from = this.currentMessage ? this.currentMessage.from : '';
-        const match = String(from).match(/<?([^>\s]+@[^>\s]+)>?/);
-        return match ? match[1] : from || '';
+      getAttachmentAccountId() {
+        return this.currentAccountId || '';
       },
 
       async resolveAttachmentContent(att) {
@@ -627,18 +660,18 @@
 
       async downloadAttachment(att) {
         const key = att.id || att.filename;
-        const sender = this.getAttachmentSender();
+        const accountId = this.getAttachmentAccountId();
         this.attProgress[key] = 0;
         try {
-          const cache = await window.secxAPI.checkAttachmentCache({ filename: att.filename, sender });
+          const cache = await window.secxAPI.checkAttachmentCache({ filename: att.filename, accountId });
           if (cache.cached) {
-            await window.secxAPI.autoDownloadAttachment({ filename: att.filename, sender, content: '' });
+            await window.secxAPI.autoDownloadAttachment({ filename: att.filename, accountId, content: '' });
             this.attProgress[key] = 100;
             return;
           }
           const full = await this.resolveAttachmentContent(att);
           if (!full) throw new Error(this.t('mail.downloadFailed'));
-          const result = await window.secxAPI.autoDownloadAttachment({ ...full, sender });
+          const result = await window.secxAPI.autoDownloadAttachment({ ...full, accountId });
           if (result && result.error) {
             alert(this.t('mail.downloadFailed') + ': ' + result.error);
           } else {
@@ -655,14 +688,14 @@
           {
             label: this.t('attachment.openFolder'),
             action: async () => {
-              await window.secxAPI.openAttachmentFolder({ ...att, sender: this.getAttachmentSender() });
+              await window.secxAPI.openAttachmentFolder({ ...att, accountId: this.getAttachmentAccountId() });
             }
           },
           {
             label: this.t('attachment.saveAs'),
             action: async () => {
               const full = await this.resolveAttachmentContent(att);
-              if (full) await window.secxAPI.saveAttachmentAs({ ...full, sender: this.getAttachmentSender() });
+              if (full) await window.secxAPI.saveAttachmentAs({ ...full, accountId: this.getAttachmentAccountId() });
             }
           }
         ]);
@@ -1314,8 +1347,7 @@
       // ---------- 搜索 ----------
       toggleSearch() {
         if (this.searchBoxVisible) {
-          this.searchBoxVisible = false;
-          this.searchQuery = '';
+          this.clearSearch();
         } else {
           this.searchBoxVisible = true;
           this.$nextTick(() => {
@@ -1328,6 +1360,32 @@
       clearSearch() {
         this.searchQuery = '';
         this.searchBoxVisible = false;
+        if (this.currentAccountId) this.loadMessages();
+      },
+
+      // 服务端搜索：调用 IMAP SEARCH / Graph search，全库检索而非仅当前列表
+      async performServerSearch() {
+        const q = (this.searchQuery || '').trim();
+        if (!q) {
+          this.clearSearch();
+          return;
+        }
+        if (!this.currentAccountId) return;
+        try {
+          const result = await window.secxAPI.mail.searchMessages(
+            this.currentAccountId,
+            this.currentFolder,
+            q,
+            1,
+            this.currentPageSize || 50
+          );
+          this.messages = result || [];
+          this.hasMore = false;
+          this.knownMaxPage = 1;
+          this.currentPage = 1;
+        } catch (e) {
+          alert(this.t('mail.loadFailed') + ': ' + cleanIpcError(e));
+        }
       },
 
       // ---------- 右键菜单 ----------

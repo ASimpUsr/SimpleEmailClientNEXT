@@ -4,6 +4,7 @@ const { initConfig, getConfig, setConfig, getBaseDataPath, ensureBaseDir } = req
 const { initI18n, t, getAllStrings } = require('./i18n');
 const { encrypt, decrypt } = require('./security');
 const { registerMailHandlers } = require('./mail/handlers');
+const { closeAllClients } = require('./mail/imap');
 
 const fs = require('fs');
 const os = require('os');
@@ -11,7 +12,6 @@ const os = require('os');
 let mainWindow = null;
 let settingsWindow = null;
 let previewWindow = null;
-let refreshTimer = null;
 
 function getLogPath() {
   const base = getBaseDataPath();
@@ -29,26 +29,6 @@ process.on('unhandledRejection', (reason) => {
   try { fs.appendFileSync(getLogPath(), msg); } catch (e) { /* ignore */ }
   console.error('UnhandledRejection:', reason);
 });
-
-function startAutoRefresh() {
-  stopAutoRefresh();
-  const cfg = getConfig();
-  if (!cfg.general.autoRefresh || !cfg.accounts.length) return;
-
-  const interval = Math.max(60, cfg.general.refreshInterval) * 1000;
-  refreshTimer = setInterval(() => {
-    if (mainWindow) {
-      mainWindow.webContents.send('mail:auto-refresh');
-    }
-  }, interval);
-}
-
-function stopAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
-}
 
 
 // 单实例锁
@@ -113,7 +93,6 @@ function createMainWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
-    stopAutoRefresh();
   });
 }
 
@@ -140,8 +119,8 @@ function openPreviewWindow(message) {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: getConfig().security.allowMailJavaScript,
-      sandbox: !getConfig().security.allowMailJavaScript
+      nodeIntegration: false,
+      sandbox: true
     }
   });
 
@@ -164,14 +143,22 @@ function openPreviewWindow(message) {
 }
 
 // === IPC 注册 ===
-ipcMain.handle('config:get', () => getConfig());
+// 返回脱敏后的配置：账户仅保留 id/email/type，避免密码、Token、服务器信息泄露给渲染进程
+function getPublicConfig() {
+  const config = getConfig();
+  return {
+    ...config,
+    accounts: (config.accounts || []).map(a => ({
+      id: a.id,
+      email: a.email,
+      type: a.type
+    }))
+  };
+}
+
+ipcMain.handle('config:get', () => getPublicConfig());
 ipcMain.handle('config:set', (_, key, value) => {
   setConfig(key, value);
-  
-  // 配置变更时重启定时器
-  if (key.startsWith('general.autoRefresh') || key.startsWith('general.refreshInterval')) {
-    startAutoRefresh();
-  }
   
   // 通知所有窗口
   const windows = BrowserWindow.getAllWindows();
@@ -265,8 +252,8 @@ function sanitizeFilename(name) {
 
 ipcMain.handle('attachment:autoDownload', async (_, attachment) => {
   try {
-    const sender = sanitizeFilename(attachment.sender || 'unknown');
-    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    const accountId = sanitizeFilename(attachment.accountId || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', accountId);
     if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
     const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
 
@@ -323,8 +310,8 @@ ipcMain.handle('attachment:autoDownload', async (_, attachment) => {
 
 ipcMain.handle('attachment:checkCache', async (_, attachment) => {
   try {
-    const sender = sanitizeFilename(attachment.sender || 'unknown');
-    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    const accountId = sanitizeFilename(attachment.accountId || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', accountId);
     const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
     if (fs.existsSync(filePath)) {
       return { cached: true, path: filePath };
@@ -337,8 +324,8 @@ ipcMain.handle('attachment:checkCache', async (_, attachment) => {
 
 ipcMain.handle('attachment:openFolder', async (_, attachment) => {
   try {
-    const sender = sanitizeFilename(attachment.sender || 'unknown');
-    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    const accountId = sanitizeFilename(attachment.accountId || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', accountId);
     if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
     shell.openPath(destDir);
     return { success: true };
@@ -364,8 +351,8 @@ ipcMain.handle('attachment:saveAs', async (_, attachment) => {
 
 ipcMain.handle('attachment:download', async (_, attachment) => {
   try {
-    const sender = sanitizeFilename(attachment.sender || 'unknown');
-    const destDir = path.join(getBaseDataPath(), 'attachment', sender);
+    const accountId = sanitizeFilename(attachment.accountId || 'unknown');
+    const destDir = path.join(getBaseDataPath(), 'attachment', accountId);
     if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
     const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
 
@@ -385,9 +372,6 @@ app.whenReady().then(() => {
   registerMailHandlers();
 
   createMainWindow();
-  
-  // 在主窗口创建后启动自动刷新
-  startAutoRefresh();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
@@ -396,6 +380,10 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  closeAllClients();
 });
 
 // 外链用系统浏览器打开

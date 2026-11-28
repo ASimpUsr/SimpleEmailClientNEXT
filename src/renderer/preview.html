@@ -12,6 +12,28 @@
     .meta div { margin-bottom: 4px; }
     .preview-body { background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; }
     .preview-body iframe { width: 100%; height: calc(100vh - 260px); border: none; }
+    .remote-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: #fff3cd;
+      color: #856404;
+      border-bottom: 1px solid #ffeeba;
+      font-size: 0.9em;
+    }
+    .remote-banner button {
+      padding: 4px 12px;
+      background: #0078d4;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9em;
+      white-space: nowrap;
+    }
+    .remote-banner button:hover { background: #106ebe; }
     .fallback { padding: 16px; color: #333; }
     .attachments { padding: 12px 16px; background: #f5f5f5; border-top: 1px solid #eee; }
     .attachments-title { font-weight: bold; margin-bottom: 8px; color: #333; }
@@ -44,6 +66,7 @@
     body.dark .preview-header h1 { color: #e0e0e0; }
     body.dark .meta { color: #bbb; }
     body.dark .preview-body { background: #1e1e20; border-color: #333; }
+    body.dark .remote-banner { background: #4a3d1f; color: #ffd970; border-bottom-color: #5c4c26; }
     body.dark .fallback { color: #ccc; }
     body.dark .attachments { background: #252528; border-top-color: #333; }
     body.dark .attachments-title { color: #ccc; }
@@ -76,6 +99,33 @@
       const sizes = ['B', 'KB', 'MB', 'GB'];
       const i = Math.floor(Math.log(bytes) / Math.log(k));
       return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // 检测邮件内容是否引用了远程资源（图片、样式、外链等）
+    function hasRemoteContent(html) {
+      if (!html) return false;
+      return /(?:src|href|url\s*\()\s*=\s*["']?https?:\/\//i.test(html) ||
+        /url\(\s*["']?https?:\/\//i.test(html) ||
+        /@import\s+["']https?:\/\//i.test(html);
+    }
+
+    // 用 CSP 屏蔽远程资源；blocked 为 false 时恢复原始内容
+    function wrapHtml(html, blocked) {
+      const csp = blocked
+        ? '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: cid:; style-src \'unsafe-inline\'; font-src data:;">'
+        : '';
+      return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + csp +
+        '<base target="_blank"></head><body style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;padding:8px;word-wrap:break-word;">' +
+        html + '</body></html>';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -135,6 +185,7 @@
         previewSubject.textContent = message.subject || '无主题';
         previewFrom.textContent = message.from || '未知';
         previewDate.textContent = message.date || '';
+        const accountId = message.accountId || '';
 
         const attachmentsArea = document.getElementById('attachmentsArea');
         const attachmentList = document.getElementById('attachmentList');
@@ -163,7 +214,7 @@
             nameSpan.addEventListener('click', async () => {
               nameSpan.textContent = '下载中...';
               try {
-                const result = await window.secxAPI.downloadAttachment(att);
+                const result = await window.secxAPI.downloadAttachment({ ...att, accountId });
                 if (result === true) {
                   nameSpan.textContent = '已下载';
                 } else if (result && result.error) {
@@ -185,12 +236,39 @@
           attachmentsArea.style.display = 'none';
         }
 
-        const content = message.html || message.text || '<p>无内容</p>';
+        // 优先使用 HTML；纯文本需转义后再嵌入
+        let content = message.html;
+        let isHtml = true;
+        if (!content) {
+          content = '<p style="white-space:pre-wrap;">' + escapeHtml(message.text || '无内容') + '</p>';
+          isHtml = false;
+        }
+
+        // 远程内容默认屏蔽，保护隐私（防止跟踪像素、远程图片/样式加载）
+        let blocked = false;
+        if (isHtml && hasRemoteContent(content)) {
+          blocked = true;
+        }
+
+        bodyEl.innerHTML = '';
+        const banner = document.createElement('div');
+        banner.className = 'remote-banner';
+        banner.innerHTML = '<span>为保证安全性，已隐藏一些内容</span>' +
+          '<button id="showContentBtn">显示内容</button>';
+        banner.style.display = blocked ? 'flex' : 'none';
+        bodyEl.appendChild(banner);
+
         const iframe = document.createElement('iframe');
         iframe.sandbox = 'allow-same-origin';
-        iframe.srcdoc = content;
-        bodyEl.innerHTML = '';
+        iframe.srcdoc = wrapHtml(content, blocked);
         bodyEl.appendChild(iframe);
+
+        const showBtn = banner.querySelector('#showContentBtn');
+        showBtn.addEventListener('click', () => {
+          blocked = false;
+          banner.style.display = 'none';
+          iframe.srcdoc = wrapHtml(content, false);
+        });
 
         iframe.addEventListener('load', () => {
           try {

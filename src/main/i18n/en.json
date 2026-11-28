@@ -116,7 +116,9 @@
     "unknown": "Unknown",
     "loadContentFailed": "Failed to load email content",
     "previewFailed": "Failed to preview email",
-    "offlineNotice": "Not connected to the internet, showing cached content"
+    "offlineNotice": "Not connected to the internet, showing cached content",
+    "remoteContentBlocked": "Some content is hidden for security",
+    "showContent": "Show content"
   },
   "about": {
     "title": "About",

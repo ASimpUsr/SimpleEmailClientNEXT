@@ -79,6 +79,21 @@ function getCacheStats() {
   return { count: row ? row.count : 0, size };
 }
 
+// 删除单封邮件的缓存（按账户 + uid，跨文件夹清除）
+function removeMessage(accountId, uid) {
+  if (accountId == null || uid == null) return;
+  const database = getDb();
+  database.prepare('DELETE FROM messages WHERE accountId = ? AND uid = ?')
+    .run(String(accountId), String(uid));
+}
+
+// 删除某个账户的全部缓存（移除账户时调用）
+function clearAccount(accountId) {
+  if (accountId == null) return;
+  const database = getDb();
+  database.prepare('DELETE FROM messages WHERE accountId = ?').run(String(accountId));
+}
+
 // 重置缓存：关闭连接并删除数据库文件（含 WAL/SHM）
 function clearCache() {
   if (db) {
@@ -91,4 +106,11 @@ function clearCache() {
   }
 }
 
-module.exports = { saveMessages, getCachedMessages, getCacheStats, clearCache };
+module.exports = {
+  saveMessages,
+  getCachedMessages,
+  getCacheStats,
+  removeMessage,
+  clearAccount,
+  clearCache
+};

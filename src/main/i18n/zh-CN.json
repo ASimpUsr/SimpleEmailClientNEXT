@@ -116,7 +116,9 @@
     "unknown": "未知",
     "loadContentFailed": "无法加载邮件内容",
     "previewFailed": "无法预览邮件",
-    "offlineNotice": "没有连接至互联网，正在显示缓存内容"
+    "offlineNotice": "没有连接至互联网，正在显示缓存内容",
+    "remoteContentBlocked": "为保证安全性，已隐藏一些内容",
+    "showContent": "显示内容"
   },
   "about": {
     "title": "关于",

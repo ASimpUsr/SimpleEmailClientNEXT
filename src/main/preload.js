@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('secxAPI', {
     sendMail: (accId, mail) => ipcRenderer.invoke('mail:sendMail', accId, mail),
     deleteMessage: (accId, uid) => ipcRenderer.invoke('mail:deleteMessage', accId, uid),
     moveMessage: (accId, uid, dest) => ipcRenderer.invoke('mail:moveMessage', accId, uid, dest),
+    searchMessages: (accId, folder, query, page, pageSize) => ipcRenderer.invoke('mail:searchMessages', accId, folder, query, page, pageSize),
     getAttachmentContent: (accId, msgId, attId) => ipcRenderer.invoke('mail:getAttachmentContent', accId, msgId, attId),
 
     // Microsoft 登录

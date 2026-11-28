@@ -71,6 +71,12 @@ function registerMailHandlers() {
     const config = getConfig();
     config.accounts = config.accounts.filter(a => a.id !== id);
     setConfig('accounts', config.accounts);
+    // 清理该账户的邮件元数据缓存
+    try {
+      cache.clearAccount(id);
+    } catch (err) {
+      console.warn('清理账户缓存失败:', err && err.message ? err.message : err);
+    }
     return true;
   });
 
@@ -175,11 +181,19 @@ function registerMailHandlers() {
     const account = getAccountById(accountId);
     if (!account) throw new Error('账户不存在');
     
+    let result;
     if (account.type === 'graph') {
-      return await graph.deleteMessage(await decryptAccount(account), uid);
+      result = await graph.deleteMessage(await decryptAccount(account), uid);
     } else {
-      return await imap.deleteMessage(account, uid, folder || 'INBOX');
+      result = await imap.deleteMessage(account, uid, folder || 'INBOX');
     }
+    // 删除成功后同步清理缓存，避免离线时仍显示已删除邮件
+    try {
+      cache.removeMessage(accountId, uid);
+    } catch (err) {
+      console.warn('清理邮件缓存失败:', err && err.message ? err.message : err);
+    }
+    return result;
   });
 
   // 移动邮件

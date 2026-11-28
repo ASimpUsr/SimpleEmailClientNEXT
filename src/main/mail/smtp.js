@@ -4,8 +4,6 @@ const { decrypt } = require('../security');
 const { getConfig } = require('../config');
 const { isNeteaseEmail } = require('./imap');
 
-const transporterCache = new Map();
-
 const contentTypeMap = new Map([
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
@@ -23,53 +21,25 @@ const contentTypeMap = new Map([
   ['.txt', 'text/plain']
 ]);
 
-function getTransporterCacheKey(account) {
-  return `${account.smtp.host}:${account.smtp.port}:${account.email}`;
-}
-
 async function sendMail(account, mail) {
   const config = getConfig();
   const password = config.security.encryptCredentials ? await decrypt(account.password) : account.password;
 
-  const cacheKey = getTransporterCacheKey(account);
-  let transporter = transporterCache.get(cacheKey);
-
-  if (!transporter) {
-    const transporterOptions = {
-      host: account.smtp.host,
-      port: account.smtp.port,
-      secure: account.smtp.port === 465,
-      auth: {
-        user: account.email,
-        pass: password
-      }
-    };
-
-    if (isNeteaseEmail(account.email)) {
-      transporterOptions.tls = { ciphers: 'SSLv3' };
+  const transporterOptions = {
+    host: account.smtp.host,
+    port: account.smtp.port,
+    secure: account.smtp.port === 465,
+    auth: {
+      user: account.email,
+      pass: password
     }
+  };
 
-    transporter = nodemailer.createTransport(transporterOptions);
-    transporterCache.set(cacheKey, transporter);
-  } else {
-    transporterCache.delete(cacheKey);
-    const freshOptions = {
-      host: account.smtp.host,
-      port: account.smtp.port,
-      secure: account.smtp.port === 465,
-      auth: {
-        user: account.email,
-        pass: password
-      }
-    };
-
-    if (isNeteaseEmail(account.email)) {
-      freshOptions.tls = { ciphers: 'SSLv3' };
-    }
-
-    transporter = nodemailer.createTransport(freshOptions);
-    transporterCache.set(cacheKey, transporter);
+  if (isNeteaseEmail(account.email)) {
+    transporterOptions.tls = { ciphers: 'SSLv3' };
   }
+
+  const transporter = nodemailer.createTransport(transporterOptions);
 
   const mailOptions = {
     from: account.email,
