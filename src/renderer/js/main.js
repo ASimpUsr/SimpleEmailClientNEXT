@@ -8,6 +8,13 @@
   let activeLoadUid = null;
   let refreshTimer = null;
   let loginCancelled = false;
+
+  // 清理 Electron IPC 错误前缀，返回友好的错误信息
+  function cleanIpcError(e) {
+    const msg = e && e.message ? e.message : String(e || '');
+    return msg.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '');
+  }
+
   const pageCache = new Map();
   const messageCache = new Map();
 
@@ -335,8 +342,7 @@
 
       async selectAccount(accountId) {
         this.currentAccountId = accountId;
-        await this.loadFolders();
-        await this.loadMessages();
+        await Promise.all([this.loadFolders(), this.loadMessages()]);
         this.setupAutoRefresh();
       },
 
@@ -406,7 +412,10 @@
             this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
           }
         } catch (e) {
-          this.listError = this.t('error.loadFailed') + '：' + e.message;
+          const msg = cleanIpcError(e);
+          this.listError = msg.includes('登录状态已失效')
+            ? msg
+            : this.t('error.loadFailed') + '：' + msg;
         } finally {
           this.loadingMessages = false;
         }
@@ -478,7 +487,7 @@
           this.currentMessage = msg;
         } catch (e) {
           if (activeLoadUid !== uid) return;
-          this.detailError = this.t('error.previewFailed') + ': ' + e.message;
+          this.detailError = this.t('error.previewFailed') + ': ' + cleanIpcError(e);
         } finally {
           if (activeLoadUid === uid) {
             this.loadingDetail = false;
@@ -496,7 +505,7 @@
           );
           this.removeMessageFromList(uid);
         } catch (e) {
-          alert(this.t('mail.deleteFailed') + '：' + e.message);
+          alert(this.t('mail.deleteFailed') + '：' + cleanIpcError(e));
         }
       },
 
@@ -550,7 +559,7 @@
             this.attProgress[key] = 100;
           }
         } catch (err) {
-          alert(this.t('mail.downloadFailed') + ': ' + err.message);
+          alert(this.t('mail.downloadFailed') + ': ' + cleanIpcError(err));
         }
       },
 
@@ -603,7 +612,7 @@
           this.moveFolderSelect = this.moveFolderList.length ? this.moveFolderList[0].path : '';
           this.showMoveModal = true;
         } catch (e) {
-          alert(this.t('mail.moveLoadFailed') + '：' + e.message);
+          alert(this.t('mail.moveLoadFailed') + '：' + cleanIpcError(e));
         }
       },
 
@@ -621,7 +630,7 @@
           this.showMoveModal = false;
           this.removeMessageFromList(uid);
         } catch (e) {
-          alert(this.t('mail.moveFailed') + '：' + e.message);
+          alert(this.t('mail.moveFailed') + '：' + cleanIpcError(e));
         }
       },
 
@@ -665,7 +674,7 @@
           );
           this.updateToolbarState();
         } catch (e) {
-          alert(this.t('mail.loadFailed') + '：' + e.message);
+          alert(this.t('mail.loadFailed') + '：' + cleanIpcError(e));
         }
       },
 
@@ -713,7 +722,7 @@
         try {
           ed.setHTML('');
         } catch (e) {
-          alert(this.t('editor.initFailed') + '：' + e.message);
+          alert(this.t('editor.initFailed') + '：' + cleanIpcError(e));
           return;
         }
         this.updateToolbarState();
@@ -934,7 +943,7 @@
           this.pendingAttachments = [];
         } catch (e) {
           console.error('Send failed:', e);
-          alert(this.t('mail.sendFailed') + '：' + e.message);
+          alert(this.t('mail.sendFailed') + '：' + cleanIpcError(e));
         } finally {
           this.sending = false;
         }
@@ -978,7 +987,12 @@
             this.showAccountModal = false;
           }
         } catch (e) {
-          if (!loginCancelled) alert(this.t('mail.loginFailed') + '：' + e.message);
+          const cancelled = e && e.message && e.message.includes('__USER_CANCELLED__');
+          if (cancelled || loginCancelled) {
+            // 用户取消登录，静默处理，不显示任何提示
+          } else {
+            alert(this.t('mail.loginFailed') + '：' + cleanIpcError(e));
+          }
         } finally {
           this.microsoftLogging = false;
         }
@@ -1170,7 +1184,7 @@
                 );
                 this.removeMessageFromList(uid);
               } catch (err) {
-                alert(this.t('mail.moveFailed') + '：' + err.message);
+                alert(this.t('mail.moveFailed') + '：' + cleanIpcError(err));
               }
             }
           }));
@@ -1190,7 +1204,7 @@
                 await window.secxAPI.mail.removeAccount(acc.id);
                 await this.loadAccounts();
               } catch (err) {
-                alert(this.t('mail.deleteFailed') + '：' + err.message);
+                alert(this.t('mail.deleteFailed') + '：' + cleanIpcError(err));
               }
             }
           }

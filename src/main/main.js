@@ -82,6 +82,7 @@ function createMainWindow() {
     ...bounds,
     minWidth: 800,
     minHeight: 560,
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -93,6 +94,13 @@ function createMainWindow() {
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+
+  // 首屏渲染完成后再显示窗口，避免白屏，降低 LCP
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    }
+  });
 
   // 记忆窗口状态
   mainWindow.on('resize', saveWindowBounds);

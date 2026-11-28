@@ -7,6 +7,9 @@ const CLIENT_ID = '7fb58687-b9e5-49e4-835b-30205891e533';
 const REDIRECT_URI = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
 const SCOPES = ['Mail.Read', 'Mail.Send', 'Mail.ReadWrite', 'offline_access'];
 
+// 用户取消登录时的错误标记（前端据此静默处理，不弹错误提示）
+const USER_CANCELLED = '__USER_CANCELLED__';
+
 async function startMicrosoftLogin() {
   const config = getConfig();
   
@@ -15,7 +18,8 @@ async function startMicrosoftLogin() {
     `&response_type=code` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
     `&scope=${encodeURIComponent(SCOPES.join(' '))}` +
-    `&response_mode=query`;
+    `&response_mode=query` +
+    `&prompt=select_account`;
 
   return new Promise((resolve, reject) => {
     const authWindow = new BrowserWindow({
@@ -23,16 +27,22 @@ async function startMicrosoftLogin() {
       height: 640,
       webPreferences: {
         nodeIntegration: false,
-        contextIsolation: true
+        contextIsolation: true,
+        partition: 'microsoft-auth'
       }
     });
 
     authWindow.setMenuBarVisibility(false);
-    authWindow.loadURL(authUrl);
 
+    const ses = authWindow.webContents.session;
     if (!config.security.microsoftLoginSSL) {
-      authWindow.webContents.session.setCertificateVerifyProc((_, callback) => callback(0));
+      ses.setCertificateVerifyProc((_, callback) => callback(0));
     }
+
+    // 清除上次登录遗留的会话，强制重新选择账户，支持多账户登录
+    ses.clearStorageData({ storages: ['cookies', 'localstorage'] })
+      .then(() => authWindow.loadURL(authUrl))
+      .catch(() => authWindow.loadURL(authUrl));
 
     let completed = false;
 
@@ -66,7 +76,7 @@ async function startMicrosoftLogin() {
 
     authWindow.on('closed', () => {
       if (!completed) {
-        reject(new Error('用户取消登录'));
+        reject(new Error(USER_CANCELLED));
       }
     });
   });
@@ -128,7 +138,7 @@ async function ensureToken(account) {
   });
 
   const data = await response.json();
-  if (data.error) throw new Error(`登录状态已失效，请重新登录该账户（${data.error_description || data.error}）`);
+  if (data.error) throw new Error('登录状态已失效，请重新登录该账户');
 
   account.accessToken = data.access_token;
   account.refreshToken = data.refresh_token || account.refreshToken;
