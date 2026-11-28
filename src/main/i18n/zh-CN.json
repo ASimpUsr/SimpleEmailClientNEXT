@@ -10,9 +10,9 @@
   "settings": {
     "title": "设置",
     "general": "常规",
-    "security": "安全",
     "appearance": "外观",
-    "userFiles": "用户文件",
+    "security": "安全",
+    "storage": "存储",
     "language": "界面语言",
     "languageSystem": "跟随系统",
     "theme": "主题",

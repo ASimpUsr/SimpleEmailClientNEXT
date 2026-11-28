@@ -10,9 +10,9 @@
   "settings": {
     "title": "Settings",
     "general": "General",
-    "security": "Security",
     "appearance": "Appearance",
-    "userFiles": "User Files",
+    "security": "Security",
+    "storage": "Storage",
     "language": "Interface Language",
     "languageSystem": "Follow System",
     "theme": "Theme",
