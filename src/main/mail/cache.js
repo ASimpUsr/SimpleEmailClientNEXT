@@ -30,10 +30,15 @@ function saveMessages(accountId, folder, messages) {
   if (!Array.isArray(messages) || messages.length === 0) return;
   const database = getDb();
   const stmt = database.prepare(`
-    INSERT OR REPLACE INTO messages
+    INSERT INTO messages
       (accountId, folder, uid, subject, sender, date, received)
     VALUES
       (@accountId, @folder, @uid, @subject, @sender, @date, @received)
+    ON CONFLICT(accountId, folder, uid) DO UPDATE SET
+      subject = excluded.subject,
+      sender = excluded.sender,
+      date = excluded.date,
+      received = excluded.received
   `);
   const insertAll = database.transaction((msgs) => {
     for (const m of msgs) {

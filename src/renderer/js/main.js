@@ -222,7 +222,11 @@
 
       iframeSandbox() {
         const cfg = this.config || {};
-        return cfg.security && cfg.security.allowMailJavaScript ? 'allow-same-origin' : '';
+        // allow-popups：让邮件里的 target=_blank 链接能触发，主进程 setWindowOpenHandler 会强制转系统浏览器
+        // 允许 JS 时只加 allow-scripts，绝不加 allow-same-origin（保持 opaque origin 隔离，防 sandbox 逃逸）
+        return cfg.security && cfg.security.allowMailJavaScript
+          ? 'allow-popups allow-scripts'
+          : 'allow-popups';
       },
 
       linkColor() {
@@ -1124,9 +1128,15 @@
         if (!ed) return;
         const selectedText = String(window.getSelection ? window.getSelection() : '').trim();
         this.promptLink('https://', selectedText, (result) => {
-          const url = String(result.url || '').trim();
+          let url = String(result.url || '').trim();
           const text = String(result.text || '').trim();
           if (!url) return;
+          // 阻止 javascript:/data:/vbscript: 等危险协议，避免富文本中的链接被用于执行脚本
+          if (/^(javascript|data|vbscript):/i.test(url)) {
+            url = '#';
+          } else if (!/^(https?:\/\/|mailto:)/i.test(url)) {
+            url = 'https://' + url;
+          }
           if (text && text !== selectedText) {
             ed.insertHTML('<a href="' + escapeHtml(url) + '">' + escapeHtml(text) + '</a>');
           } else {

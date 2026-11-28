@@ -9,10 +9,6 @@ contextBridge.exposeInMainWorld('secxAPI', {
   t: (key) => ipcRenderer.invoke('i18n:t', key),
   getAllStrings: () => ipcRenderer.invoke('i18n:getAll'),
 
-  // 安全
-  encrypt: (data) => ipcRenderer.invoke('security:encrypt', data),
-  decrypt: (data) => ipcRenderer.invoke('security:decrypt', data),
-
   // 窗口
   openSettings: () => ipcRenderer.invoke('window:openSettings'),
   openPreview: (message) => ipcRenderer.invoke('window:openPreview', message),
@@ -59,13 +55,12 @@ contextBridge.exposeInMainWorld('secxAPI', {
     clearCache: () => ipcRenderer.invoke('mail:clearCache'),
     getMessage: (accId, uid, folder) => ipcRenderer.invoke('mail:getMessage', accId, uid, folder),
     sendMail: (accId, mail) => ipcRenderer.invoke('mail:sendMail', accId, mail),
-    deleteMessage: (accId, uid) => ipcRenderer.invoke('mail:deleteMessage', accId, uid),
-    moveMessage: (accId, uid, dest) => ipcRenderer.invoke('mail:moveMessage', accId, uid, dest),
+    deleteMessage: (accId, uid, folder) => ipcRenderer.invoke('mail:deleteMessage', accId, uid, folder),
+    moveMessage: (accId, uid, folder, dest) => ipcRenderer.invoke('mail:moveMessage', accId, uid, folder, dest),
     searchMessages: (accId, folder, query, page, pageSize) => ipcRenderer.invoke('mail:searchMessages', accId, folder, query, page, pageSize),
     getAttachmentContent: (accId, msgId, attId) => ipcRenderer.invoke('mail:getAttachmentContent', accId, msgId, attId),
 
     // Microsoft 登录
-    startMicrosoftLogin: () => ipcRenderer.invoke('mail:microsoft:login'),
-    microsoftCallback: (code) => ipcRenderer.invoke('mail:microsoft:callback', code)
+    startMicrosoftLogin: () => ipcRenderer.invoke('mail:microsoft:login')
   }
 });

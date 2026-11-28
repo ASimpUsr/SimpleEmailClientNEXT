@@ -197,17 +197,25 @@ function registerMailHandlers() {
   });
 
   // 移动邮件
-  ipcMain.handle('mail:moveMessage', async (_, accountId, uid, destination) => {
+  ipcMain.handle('mail:moveMessage', async (_, accountId, uid, folder, destination) => {
     const account = getAccountById(accountId);
     if (!account) throw new Error('账户不存在');
     
+    let result;
     if (account.type === 'imap') {
-      return await imap.moveMessage(account, uid, destination);
+      result = await imap.moveMessage(account, uid, folder || 'INBOX', destination);
+    } else if (account.type === 'graph') {
+      result = await graph.moveMessage(await decryptAccount(account), uid, destination);
+    } else {
+      throw new Error('当前账户类型不支持移动邮件');
     }
-    if (account.type === 'graph') {
-      return await graph.moveMessage(await decryptAccount(account), uid, destination);
+    // 移动成功后清理原文件夹缓存，避免离线时仍在旧文件夹显示
+    try {
+      cache.removeMessage(accountId, uid);
+    } catch (err) {
+      console.warn('清理邮件缓存失败:', err && err.message ? err.message : err);
     }
-    throw new Error('当前账户类型不支持移动邮件');
+    return result;
   });
 
   // 获取单个附件内容（Graph 按需下载）

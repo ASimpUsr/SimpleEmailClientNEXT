@@ -117,6 +117,9 @@ async function exchangeToken(code) {
   };
 }
 
+// 记录正在刷新中的 token 请求，避免并发触发多次 refresh_token（Microsoft refresh token 是轮换的，并发刷新会导致失败）
+const refreshing = new Map();
+
 async function ensureToken(account) {
   const hasValidToken = account.accessToken && account.expiresAt && Date.now() < account.expiresAt - 60000;
   if (hasValidToken) return account.accessToken;
@@ -125,43 +128,56 @@ async function ensureToken(account) {
     throw new Error('登录状态已失效，请重新登录该账户');
   }
 
-  // 刷新 token
-  const response = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: CLIENT_ID,
-      scope: SCOPES.join(' '),
-      refresh_token: account.refreshToken,
-      grant_type: 'refresh_token'
-    })
-  });
+  const key = account.id || account.email;
+  const pending = refreshing.get(key);
+  if (pending) return pending;
 
-  const data = await response.json();
-  if (data.error) throw new Error('登录状态已失效，请重新登录该账户');
+  const p = (async () => {
+    // 刷新 token
+    const response = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: CLIENT_ID,
+        scope: SCOPES.join(' '),
+        refresh_token: account.refreshToken,
+        grant_type: 'refresh_token'
+      })
+    });
 
-  account.accessToken = data.access_token;
-  account.refreshToken = data.refresh_token || account.refreshToken;
-  account.expiresAt = Date.now() + data.expires_in * 1000;
+    const data = await response.json();
+    if (data.error) throw new Error('登录状态已失效，请重新登录该账户');
 
-  const config = getConfig();
-  const idx = config.accounts.findIndex(a => a.id === account.id || a.email === account.email);
-  if (idx !== -1) {
-    const stored = {
-      ...config.accounts[idx],
-      accessToken: account.accessToken,
-      refreshToken: account.refreshToken,
-      expiresAt: account.expiresAt
-    };
-    if (config.security.encryptCredentials) {
-      stored.accessToken = await encrypt(account.accessToken);
-      stored.refreshToken = await encrypt(account.refreshToken);
+    account.accessToken = data.access_token;
+    account.refreshToken = data.refresh_token || account.refreshToken;
+    account.expiresAt = Date.now() + data.expires_in * 1000;
+
+    const config = getConfig();
+    const idx = config.accounts.findIndex(a => a.id === account.id || a.email === account.email);
+    if (idx !== -1) {
+      const stored = {
+        ...config.accounts[idx],
+        accessToken: account.accessToken,
+        refreshToken: account.refreshToken,
+        expiresAt: account.expiresAt
+      };
+      if (config.security.encryptCredentials) {
+        stored.accessToken = await encrypt(account.accessToken);
+        stored.refreshToken = await encrypt(account.refreshToken);
+      }
+      config.accounts[idx] = stored;
+      setConfig('accounts', config.accounts);
     }
-    config.accounts[idx] = stored;
-    setConfig('accounts', config.accounts);
-  }
 
-  return data.access_token;
+    return data.access_token;
+  })();
+
+  refreshing.set(key, p);
+  try {
+    return await p;
+  } finally {
+    if (refreshing.get(key) === p) refreshing.delete(key);
+  }
 }
 
 function createClient(account) {

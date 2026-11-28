@@ -40,34 +40,52 @@ async function createImapClient(account) {
 
 // 按账户复用已连接的 ImapFlow，避免每次操作重复握手
 const clients = new Map();
+// 记录正在建立中的连接，避免并发请求重复握手、互相覆盖
+const connecting = new Map();
 
 async function getConnectedClient(account) {
   const key = account.id || `${account.email}:${account.imap.host}`;
-  let client = clients.get(key);
+  const existing = clients.get(key);
 
-  if (client && client.usable) {
+  if (existing && existing.usable) {
+    return existing;
+  }
+
+  // 已有连接建立流程进行中，直接复用其结果
+  const pending = connecting.get(key);
+  if (pending) {
+    return pending;
+  }
+
+  const p = (async () => {
+    // 旧的不可用连接先清理
+    const old = clients.get(key);
+    if (old) {
+      clients.delete(key);
+      try { await old.close(); } catch (err) { /* ignore */ }
+    }
+
+    const client = await createImapClient(account);
+
+    // 断开或出错后移除缓存，下次操作自动重建
+    client.on('close', () => {
+      if (clients.get(key) === client) clients.delete(key);
+    });
+    client.on('error', () => {
+      if (clients.get(key) === client) clients.delete(key);
+    });
+
+    await client.connect();
+    clients.set(key, client);
     return client;
+  })();
+
+  connecting.set(key, p);
+  try {
+    return await p;
+  } finally {
+    if (connecting.get(key) === p) connecting.delete(key);
   }
-
-  // 旧的不可用连接先清理
-  if (client) {
-    clients.delete(key);
-    try { await client.close(); } catch (err) { /* ignore */ }
-  }
-
-  client = await createImapClient(account);
-  clients.set(key, client);
-
-  // 断开或出错后移除缓存，下次操作自动重建
-  client.on('close', () => {
-    if (clients.get(key) === client) clients.delete(key);
-  });
-  client.on('error', () => {
-    if (clients.get(key) === client) clients.delete(key);
-  });
-
-  await client.connect();
-  return client;
 }
 
 // 关闭所有复用连接（应用退出时调用）
@@ -167,9 +185,9 @@ async function deleteMessage(account, uid, folder = 'INBOX') {
   }
 }
 
-async function moveMessage(account, uid, destination) {
+async function moveMessage(account, uid, folder = 'INBOX', destination) {
   const client = await getConnectedClient(account);
-  const lock = await client.getMailboxLock('INBOX');
+  const lock = await client.getMailboxLock(folder);
   try {
     await client.messageMove(uid, destination);
     return true;
