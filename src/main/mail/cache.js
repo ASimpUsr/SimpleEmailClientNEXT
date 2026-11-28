@@ -51,17 +51,17 @@ function saveMessages(accountId, folder, messages) {
   insertAll(messages);
 }
 
-// 读取缓存元数据，按时间倒序返回最新在前
-function getCachedMessages(accountId, folder, limit = 50) {
+// 读取缓存元数据，按时间倒序返回最新在前；offset 支持分页
+function getCachedMessages(accountId, folder, limit = 50, offset = 0) {
   const database = getDb();
   const stmt = database.prepare(`
     SELECT uid, subject, sender AS "from", date
     FROM messages
     WHERE accountId = ? AND folder = ?
     ORDER BY received DESC
-    LIMIT ?
+    LIMIT ? OFFSET ?
   `);
-  return stmt.all(accountId, folder, limit);
+  return stmt.all(accountId, folder, limit, offset);
 }
 
 // 统计缓存条目数与数据库文件大小

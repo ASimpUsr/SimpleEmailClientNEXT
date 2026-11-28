@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('secxAPI', {
     removeAccount: (id) => ipcRenderer.invoke('mail:removeAccount', id),
     listFolders: (accId) => ipcRenderer.invoke('mail:listFolders', accId),
     listMessages: (accId, folder, page, pageSize) => ipcRenderer.invoke('mail:listMessages', accId, folder, page, pageSize),
-    getCachedMessages: (accId, folder, limit) => ipcRenderer.invoke('mail:getCachedMessages', accId, folder, limit),
+    getCachedMessages: (accId, folder, limit, offset) => ipcRenderer.invoke('mail:getCachedMessages', accId, folder, limit, offset),
     getCacheStats: () => ipcRenderer.invoke('mail:getCacheStats'),
     clearCache: () => ipcRenderer.invoke('mail:clearCache'),
     getMessage: (accId, uid, folder) => ipcRenderer.invoke('mail:getMessage', accId, uid, folder),

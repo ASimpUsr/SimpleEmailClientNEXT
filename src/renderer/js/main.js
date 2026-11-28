@@ -1,5 +1,3 @@
-// Simple Email Client NEXT - Vue 3 前端应用
-// 迁移自原生 JS 实现，保留全部功能并修复潜在问题
 (function () {
   'use strict';
 
@@ -172,18 +170,20 @@
 
       paginationItems() {
         const totalPages = Math.max(1, this.knownMaxPage);
+        const current = Math.min(Math.max(1, this.currentPage || 1), totalPages);
         const pages = [];
         if (totalPages <= 7) {
           for (let i = 1; i <= totalPages; i++) pages.push(i);
-        } else {
-          pages.push(1);
-          if (this.currentPage > 3) pages.push('ellipsis-start');
-          const start = Math.max(2, this.currentPage - 1);
-          const end = Math.min(totalPages - 1, this.currentPage + 1);
-          for (let i = start; i <= end; i++) pages.push(i);
-          if (this.currentPage < totalPages - 2) pages.push('ellipsis-end');
-          pages.push(totalPages);
+          return pages;
         }
+        // 形如 < 1 ... 9 10 11 ... >
+        pages.push(1);
+        if (current > 4) pages.push('ellipsis');
+        const start = Math.max(2, current - 1);
+        const end = Math.min(totalPages - 1, current + 1);
+        for (let i = start; i <= end; i++) pages.push(i);
+        if (current < totalPages - 3) pages.push('ellipsis');
+        pages.push(totalPages);
         return pages;
       },
 
@@ -470,6 +470,7 @@
       },
 
       async goToPage(pageNumber) {
+        if (typeof pageNumber !== 'number' || !Number.isFinite(pageNumber)) return;
         if (pageNumber < 1) return;
         if (pageNumber > 1 && !this.hasMore && pageNumber > this.knownMaxPage) return;
 
@@ -513,7 +514,29 @@
           if (msg.includes('登录状态已失效')) {
             this.listError = msg;
           }
-          // 无法联网：显示离线提示
+          // 无法联网：回退到缓存分页读取，保证已缓存页仍可离线浏览
+          await this.loadCachedPage(accountId, folder, pageNumber);
+        }
+      },
+
+      async loadCachedPage(accountId, folder, pageNumber) {
+        try {
+          const offset = Math.max(0, (pageNumber - 1) * this.currentPageSize);
+          const cached = await window.secxAPI.mail.getCachedMessages(
+            accountId,
+            folder,
+            this.currentPageSize,
+            offset
+          );
+          if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
+          const messages = Array.isArray(cached) ? cached : [];
+          pageCache.set(pageNumber, messages);
+          this.currentPage = pageNumber;
+          this.messages = messages;
+          this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
+          this.hasMore = messages.length >= this.currentPageSize;
+          this.offlineMode = true;
+        } catch (err) {
           this.offlineMode = true;
         }
       },

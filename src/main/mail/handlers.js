@@ -122,9 +122,9 @@ function registerMailHandlers() {
   });
 
   // 读取缓存的邮件元数据（离线时使用）
-  ipcMain.handle('mail:getCachedMessages', (_, accountId, folder, limit = 50) => {
+  ipcMain.handle('mail:getCachedMessages', (_, accountId, folder, limit = 50, offset = 0) => {
     try {
-      return cache.getCachedMessages(accountId, folder, limit);
+      return cache.getCachedMessages(accountId, folder, limit, offset);
     } catch (err) {
       console.warn('邮件缓存读取失败:', err && err.message ? err.message : err);
       return [];
