@@ -28,6 +28,7 @@
   "build": {
     "appId": "com.asimpusr.simpleemailclientnext",
     "productName": "Simple Email Client NEXT",
+    "npmRebuild": false,
     "directories": {
       "output": "dist"
     },
@@ -73,12 +74,10 @@
 
       "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
     ],
-    "asar": {
-      "smartUnpack": true,
-      "unpack": [
-        "node_modules/better-sqlite3/prebuilds/*.node"
-      ]
-    },
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/prebuilds/*.node"
+    ],
     "extraResources": []
   }
 }
