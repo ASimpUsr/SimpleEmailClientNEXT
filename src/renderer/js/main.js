@@ -71,7 +71,7 @@
         currentPageSize: 50,
         hasMore: true,
         knownMaxPage: 1,
-        loadingMessages: false,
+        offlineMode: false,
         listError: '',
         selectedUid: null,
         starred: {},
@@ -113,6 +113,7 @@
         settingMicrosoftSSL: false,
         settingMailJS: false,
         settingUserDataPath: '',
+        cacheStats: { count: 0, size: 0 },
 
         // 添加账户表单
         inputEmail: '',
@@ -379,7 +380,11 @@
       },
 
       async loadFolders() {
-        this.folders = await window.secxAPI.mail.listFolders(this.currentAccountId);
+        try {
+          this.folders = await window.secxAPI.mail.listFolders(this.currentAccountId);
+        } catch (e) {
+          this.folders = [];
+        }
       },
 
       selectFolder(path) {
@@ -394,14 +399,37 @@
       // ---------- 邮件列表 ----------
       async loadMessages() {
         if (!this.currentAccountId) return;
+        const accountId = this.currentAccountId;
+        const folder = this.currentFolder;
         this.currentPage = 1;
         this.messages = [];
         this.hasMore = true;
         this.pageCacheClear();
         this.knownMaxPage = 1;
         this.listError = '';
-        this.loadingMessages = true;
-        await this.goToPage(1);
+
+        // 启动/刷新时优先加载缓存元数据，构建在后台进行
+        try {
+          const cached = await window.secxAPI.mail.getCachedMessages(
+            accountId,
+            folder,
+            this.currentPageSize
+          );
+          if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
+          if (Array.isArray(cached) && cached.length) {
+            this.messages = cached;
+            pageCache.set(1, cached);
+          } else {
+            this.messages = [];
+          }
+        } catch (e) {
+          if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
+          this.messages = [];
+        }
+
+        // 后台拉取远程并增量更新列表
+        if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
+        await this.fetchPage(1);
       },
 
       pageCacheClear() {
@@ -412,44 +440,70 @@
         if (pageNumber < 1) return;
         if (pageNumber > 1 && !this.hasMore && pageNumber > this.knownMaxPage) return;
 
-        this.loadingMessages = true;
+        const cached = pageCache.get(pageNumber);
+        if (cached) {
+          this.currentPage = pageNumber;
+          this.messages = cached;
+          return;
+        }
+        await this.fetchPage(pageNumber);
+      },
+
+      async fetchPage(pageNumber) {
+        const accountId = this.currentAccountId;
+        const folder = this.currentFolder;
         this.listError = '';
         try {
-          const cached = pageCache.get(pageNumber);
-          if (cached) {
-            this.currentPage = pageNumber;
-            this.messages = cached;
-            return;
-          }
-
           const result = await window.secxAPI.mail.listMessages(
-            this.currentAccountId,
-            this.currentFolder,
+            accountId,
+            folder,
             pageNumber,
             this.currentPageSize
           );
+          // 切换账户/文件夹后丢弃过期结果，避免串数据
+          if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
           const messages = result.messages || result;
-          pageCache.set(pageNumber, messages);
-          this.currentPage = pageNumber;
-          this.messages = messages;
 
-          if (messages.length === 0) {
-            this.hasMore = false;
-            this.knownMaxPage = Math.max(1, pageNumber - 1);
-          } else if (messages.length < this.currentPageSize) {
-            this.hasMore = false;
-            this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
-          } else {
-            this.hasMore = true;
-            this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
+          // 与新拉取列表比对，有变化（新邮件）才更新，避免无意义刷新
+          const isNewPage = this.currentPage !== pageNumber;
+          const changed = isNewPage || !this.sameUidList(this.messages, messages);
+          if (changed) {
+            pageCache.set(pageNumber, messages);
+            this.currentPage = pageNumber;
+            this.messages = messages;
           }
+
+          this.updatePagination(messages, pageNumber);
+          this.offlineMode = false;
         } catch (e) {
           const msg = cleanIpcError(e);
-          this.listError = msg.includes('登录状态已失效')
-            ? msg
-            : this.t('error.loadFailed') + '：' + msg;
-        } finally {
-          this.loadingMessages = false;
+          if (msg.includes('登录状态已失效')) {
+            this.listError = msg;
+          }
+          // 无法联网：显示离线提示
+          this.offlineMode = true;
+        }
+      },
+
+      sameUidList(a, b) {
+        if (!Array.isArray(a) || !Array.isArray(b)) return false;
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+          if (String(a[i].uid) !== String(b[i].uid)) return false;
+        }
+        return true;
+      },
+
+      updatePagination(messages, pageNumber) {
+        if (messages.length === 0) {
+          this.hasMore = false;
+          this.knownMaxPage = Math.max(1, pageNumber - 1);
+        } else if (messages.length < this.currentPageSize) {
+          this.hasMore = false;
+          this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
+        } else {
+          this.hasMore = true;
+          this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
         }
       },
 
@@ -1192,6 +1246,20 @@
       openSettings() {
         this.loadSettingsValues();
         this.showSettings = true;
+        this.loadCacheStats();
+      },
+
+      loadCacheStats() {
+        window.secxAPI.mail.getCacheStats()
+          .then((stats) => {
+            if (stats) this.cacheStats = stats;
+          })
+          .catch(() => {});
+      },
+
+      async resetCache() {
+        await window.secxAPI.mail.clearCache();
+        await this.loadCacheStats();
       },
 
       closeSettings() {

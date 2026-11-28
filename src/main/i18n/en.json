@@ -27,7 +27,12 @@
     "browse": "Browse",
     "cancel": "Cancel",
     "apply": "Apply",
-    "ok": "OK"
+    "ok": "OK",
+    "metadataCache": "Metadata cache",
+    "cacheEntries": "Cached entries",
+    "cacheSize": "Size",
+    "resetCache": "Reset cache",
+    "metadataCacheDesc": "Mail metadata (subject, sender, etc.) used for offline list viewing"
   },
   "security": {
     "encryptCredentials": "Encrypt stored credentials",
@@ -110,7 +115,8 @@
     "downloaded": "Downloaded",
     "unknown": "Unknown",
     "loadContentFailed": "Failed to load email content",
-    "previewFailed": "Failed to preview email"
+    "previewFailed": "Failed to preview email",
+    "offlineNotice": "Not connected to the internet, showing cached content"
   },
   "about": {
     "title": "About",

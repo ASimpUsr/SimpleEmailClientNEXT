@@ -27,7 +27,12 @@
     "browse": "浏览",
     "cancel": "取消",
     "apply": "应用",
-    "ok": "确定"
+    "ok": "确定",
+    "metadataCache": "元数据缓存",
+    "cacheEntries": "已缓存条目",
+    "cacheSize": "大小",
+    "resetCache": "重置缓存",
+    "metadataCacheDesc": "离线时用于展示邮件列表的元数据（标题、发件人等）"
   },
   "security": {
     "encryptCredentials": "加密存储登录凭据",
@@ -110,7 +115,8 @@
     "downloaded": "已下载",
     "unknown": "未知",
     "loadContentFailed": "无法加载邮件内容",
-    "previewFailed": "无法预览邮件"
+    "previewFailed": "无法预览邮件",
+    "offlineNotice": "没有连接至互联网，正在显示缓存内容"
   },
   "about": {
     "title": "关于",

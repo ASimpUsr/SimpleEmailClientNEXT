@@ -4,6 +4,7 @@ const { encrypt, decrypt } = require('../security');
 const imap = require('./imap');
 const smtp = require('./smtp');
 const graph = require('./graph');
+const cache = require('./cache');
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -97,10 +98,51 @@ function registerMailHandlers() {
     const account = getAccountById(accountId);
     if (!account) throw new Error('账户不存在');
     
+    let messages;
     if (account.type === 'graph') {
-      return await graph.listMessages(await decryptAccount(account), folder, page, pageSize);
+      messages = await graph.listMessages(await decryptAccount(account), folder, page, pageSize);
     } else {
-      return await imap.listMessages(account, folder, page, pageSize);
+      messages = await imap.listMessages(account, folder, page, pageSize);
+    }
+    
+    // 拉取成功后自动写入缓存，供离线查看
+    try {
+      cache.saveMessages(accountId, folder, messages);
+    } catch (err) {
+      console.warn('邮件缓存写入失败:', err && err.message ? err.message : err);
+    }
+    
+    return messages;
+  });
+
+  // 读取缓存的邮件元数据（离线时使用）
+  ipcMain.handle('mail:getCachedMessages', (_, accountId, folder, limit = 50) => {
+    try {
+      return cache.getCachedMessages(accountId, folder, limit);
+    } catch (err) {
+      console.warn('邮件缓存读取失败:', err && err.message ? err.message : err);
+      return [];
+    }
+  });
+
+  // 缓存统计信息
+  ipcMain.handle('mail:getCacheStats', () => {
+    try {
+      return cache.getCacheStats();
+    } catch (err) {
+      console.warn('缓存统计失败:', err && err.message ? err.message : err);
+      return { count: 0, size: 0 };
+    }
+  });
+
+  // 重置缓存
+  ipcMain.handle('mail:clearCache', () => {
+    try {
+      cache.clearCache();
+      return { success: true };
+    } catch (err) {
+      console.warn('缓存重置失败:', err && err.message ? err.message : err);
+      return { success: false };
     }
   });
 

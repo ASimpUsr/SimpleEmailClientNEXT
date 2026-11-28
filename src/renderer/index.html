@@ -86,9 +86,10 @@
         <span class="folder-name">{{ currentFolderName }}</span>
       </div>
 
+      <div v-if="offlineMode" class="offline-banner">{{ t('mail.offlineNotice') }}</div>
+
       <div class="mail-list" ref="mailListEl">
-        <div v-if="loadingMessages" class="list-hint">{{ t('common.loading') }}</div>
-        <div v-else-if="filteredMessages.length === 0" class="list-hint">{{ t('common.noMessages') }}</div>
+        <div v-if="filteredMessages.length === 0" class="list-hint">{{ t('common.noMessages') }}</div>
         <template v-else>
           <div v-for="msg in filteredMessages" :key="msg.uid"
                class="mail-item"
@@ -260,6 +261,24 @@
               <button class="secondary-btn" @click="selectUserDataPath">{{ t('settings.browse') }}</button>
             </div>
             <p class="desc">{{ t('settings.userDataPathDesc') }}</p>
+          </div>
+
+          <div class="setting-item">
+            <label>{{ t('settings.metadataCache') }}</label>
+            <div class="cache-stats">
+              <div class="cache-stat-row">
+                <span class="cache-stat-label">{{ t('settings.cacheEntries') }}</span>
+                <span class="cache-stat-value">{{ cacheStats.count }}</span>
+              </div>
+              <div class="cache-stat-row">
+                <span class="cache-stat-label">{{ t('settings.cacheSize') }}</span>
+                <span class="cache-stat-value">{{ formatSize(cacheStats.size) }}</span>
+              </div>
+            </div>
+            <div class="path-input-row">
+              <button class="secondary-btn" @click="resetCache">{{ t('settings.resetCache') }}</button>
+            </div>
+            <p class="desc">{{ t('settings.metadataCacheDesc') }}</p>
           </div>
         </div>
       </div>

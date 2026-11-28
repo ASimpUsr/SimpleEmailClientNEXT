@@ -187,11 +187,13 @@ async function listFolders(account) {
 }
 
 function mapGraphMessage(m) {
+  const received = new Date(m.receivedDateTime).getTime();
   return {
     uid: m.id,
     subject: m.subject,
     from: m.from?.emailAddress?.address || '',
-    date: new Date(m.receivedDateTime).toLocaleString()
+    date: new Date(m.receivedDateTime).toLocaleString(),
+    received: Number.isFinite(received) ? received : 0
   };
 }
 

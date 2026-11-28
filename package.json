@@ -18,7 +18,8 @@
     "mailparser": "^3.15.0",
     "nodemailer": "^10.6.1",
     "squire-rte": "^2.4.11",
-    "vue": "^3.5.46"
+    "vue": "^3.5.46",
+    "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -65,10 +66,18 @@
       "!node_modules/**/{.github,.git,.hg,.svn,.circleci,.vscode,.idea}/**/*",
       "!node_modules/**/{.DS_Store,Thumbs.db,npm-debug.log,yarn.lock,package-lock.json,pnpm-lock.yaml}",
 
+      "!node_modules/better-sqlite3/deps/**/*",
+      "!node_modules/better-sqlite3/src/**/*",
+      "!node_modules/better-sqlite3/binding.gyp",
+      "!node_modules/better-sqlite3/prebuilds/{darwin-arm64,darwin-x64,linux-arm64,linux-x64,linuxmusl-arm64,linuxmusl-x64,win32-arm64}.node",
+
       "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
     ],
     "asar": {
-      "smartUnpack": true
+      "smartUnpack": true,
+      "unpack": [
+        "node_modules/better-sqlite3/prebuilds/*.node"
+      ]
     },
     "extraResources": []
   }

@@ -86,7 +86,8 @@ async function listMessages(account, folder, page = 1, pageSize = 30) {
           uid: msg.uid.toString(),
           subject: msg.envelope.subject,
           from: msg.envelope.from?.[0]?.address || '',
-          date: msg.internalDate?.toLocaleString() || ''
+          date: msg.internalDate?.toLocaleString() || '',
+          received: msg.internalDate?.getTime() || 0
         });
       }
       return messages.reverse();
@@ -186,7 +187,8 @@ async function searchMessages(account, folder, query, page = 1, pageSize = 30) {
           uid: msg.uid.toString(),
           subject: msg.envelope.subject,
           from: msg.envelope.from?.[0]?.address || '',
-          date: msg.internalDate?.toLocaleString() || ''
+          date: msg.internalDate?.toLocaleString() || '',
+          received: msg.internalDate?.getTime() || 0
         });
       }
       return messages.reverse();
