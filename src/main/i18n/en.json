@@ -142,7 +142,8 @@
     "removeFormat": "Clear Formatting",
     "foreColorPrompt": "Enter color value (e.g. #ff0000 or red):",
     "hiliteColorPrompt": "Enter background color (e.g. #ffff00 or yellow):",
-    "linkPrompt": "Enter link URL:",
+    "linkUrl": "Link URL",
+    "linkText": "Display text",
     "initFailed": "Editor initialization failed"
   },
   "context": {

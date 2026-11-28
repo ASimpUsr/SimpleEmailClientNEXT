@@ -355,7 +355,7 @@
   </div>
 
   <!-- 写邮件弹窗 -->
-  <div v-if="showComposeModal" class="modal" @click.self="closeCompose">
+  <div v-if="showComposeModal" class="modal" @mousedown="onModalMouseDown" @click.self="onModalBackdropClick">
     <div class="modal-content large">
       <button class="modal-close" @click="closeCompose">
         <img src="assets/close.svg" alt="" style="width:20px;height:20px;">

@@ -142,7 +142,8 @@
     "removeFormat": "清除格式",
     "foreColorPrompt": "请输入颜色值（如 #ff0000 或 red）：",
     "hiliteColorPrompt": "请输入背景颜色值（如 #ffff00 或 yellow）：",
-    "linkPrompt": "请输入链接地址：",
+    "linkUrl": "链接地址",
+    "linkText": "显示内容",
     "initFailed": "编辑器初始化失败"
   },
   "context": {

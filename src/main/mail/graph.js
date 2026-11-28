@@ -371,12 +371,19 @@ async function sendMail(account, mail) {
 
   // 添加附件
   if (mail.attachments && mail.attachments.length > 0) {
-    message.message.attachments = mail.attachments.map(att => ({
-      '@odata.type': '#microsoft.graph.fileAttachment',
-      name: att.filename,
-      contentBytes: att.content,
-      contentType: att.contentType || getContentType(att.filename)
-    }));
+    message.message.attachments = mail.attachments.map(att => {
+      const item = {
+        '@odata.type': '#microsoft.graph.fileAttachment',
+        name: att.filename,
+        contentBytes: att.content,
+        contentType: att.contentType || getContentType(att.filename)
+      };
+      if (att.cid) {
+        item.contentId = att.cid;
+        item.isInline = true;
+      }
+      return item;
+    });
   }
 
   await client.api('/me/sendMail').post(message);

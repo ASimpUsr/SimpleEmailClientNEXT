@@ -81,12 +81,19 @@ async function sendMail(account, mail) {
 
   // 添加附件
   if (mail.attachments && mail.attachments.length > 0) {
-    mailOptions.attachments = mail.attachments.map(att => ({
-      filename: att.filename,
-      content: att.content,
-      encoding: att.encoding || 'base64',
-      contentType: att.contentType || getContentType(att.filename)
-    }));
+    mailOptions.attachments = mail.attachments.map(att => {
+      const item = {
+        filename: att.filename,
+        content: att.content,
+        encoding: att.encoding || 'base64',
+        contentType: att.contentType || getContentType(att.filename)
+      };
+      if (att.cid) {
+        item.cid = att.cid;
+        item.contentDisposition = 'inline';
+      }
+      return item;
+    });
   }
 
   await transporter.sendMail(mailOptions);

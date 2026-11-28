@@ -8,11 +8,43 @@
   let activeLoadUid = null;
   let refreshTimer = null;
   let loginCancelled = false;
+  let modalDownOnBackdrop = false;
 
   // 清理 Electron IPC 错误前缀，返回友好的错误信息
   function cleanIpcError(e) {
     const msg = e && e.message ? e.message : String(e || '');
     return msg.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '');
+  }
+
+  // HTML 转义，避免插入链接时注入恶意内容
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // 将正文中的 data: URL 图片提取为内联附件，并替换为 cid 引用
+  // 采用字符串正则替换而非 DOM 解析，避免设置 img.src 时触发 cid: 加载请求
+  function extractInlineImages(html) {
+    const images = [];
+    const source = html || '';
+    let idx = 0;
+    const result = source.replace(
+      /src=(["']?)data:(image\/[a-zA-Z0-9.+-]+);base64,([^"'\s>]+)\1/gi,
+      (full, quote, mime, content) => {
+        const subtype = (mime.split('/')[1] || 'png')
+          .replace('jpeg', 'jpg')
+          .replace('svg+xml', 'svg');
+        const cid = `inline${idx}@secx`;
+        images.push({ cid, mime, content, filename: `inline-${idx}.${subtype}` });
+        idx++;
+        return `src=${quote}cid:${cid}${quote}`;
+      }
+    );
+    return { html: result, images };
   }
 
   const pageCache = new Map();
@@ -739,6 +771,16 @@
         );
       },
 
+      onModalMouseDown(e) {
+        modalDownOnBackdrop = e.target === e.currentTarget;
+      },
+
+      onModalBackdropClick() {
+        if (!modalDownOnBackdrop) return;
+        modalDownOnBackdrop = false;
+        this.closeCompose();
+      },
+
       closeCompose() {
         if (this.hasComposeContent()) {
           const confirmed = window.confirm(this.t('compose.closeConfirm'));
@@ -791,11 +833,21 @@
           subscript: 'removeSubscript',
           superscript: 'removeSuperscript'
         };
+        // Squire 实际方法名：添加删除线为 strikethrough（全小写 t），与 cmd 名不一致
+        const addMap = {
+          bold: 'bold',
+          italic: 'italic',
+          underline: 'underline',
+          strikeThrough: 'strikethrough',
+          code: 'code',
+          subscript: 'subscript',
+          superscript: 'superscript'
+        };
         const tag = tagMap[cmd];
         if (tag && parts.includes(tag)) {
           ed[removeMap[cmd]]();
         } else {
-          ed[cmd]();
+          ed[addMap[cmd]]();
         }
       },
 
@@ -834,34 +886,144 @@
             ed.decreaseQuoteLevel();
             break;
           case 'foreColor': {
-            const c = window.prompt(this.t('editor.foreColorPrompt'), '#000000');
-            if (c) ed.setTextColour(c);
-            break;
+            this.pickColor('#000000', (c) => {
+              if (c) ed.setTextColor(c);
+              ed.focus();
+              this.updateToolbarState();
+            });
+            return;
           }
           case 'hiliteColor': {
-            const c = window.prompt(this.t('editor.hiliteColorPrompt'), '#ffff00');
-            if (c) ed.setHighlightColour(c);
-            break;
+            this.pickColor('#ffff00', (c) => {
+              if (c) ed.setHighlightColor(c);
+              ed.focus();
+              this.updateToolbarState();
+            });
+            return;
           }
           case 'insertHR':
             ed.insertHTML('<hr>');
             break;
           case 'removeFormat':
             ed.removeAllFormatting();
+            ed.setTextAlignment(null);
             break;
         }
         ed.focus();
         this.updateToolbarState();
       },
 
+      pickColor(defaultColor, callback) {
+        const input = document.createElement('input');
+        input.type = 'color';
+        input.value = defaultColor;
+        input.style.position = 'fixed';
+        input.style.left = '50%';
+        input.style.top = '50%';
+        input.style.width = '1px';
+        input.style.height = '1px';
+        input.style.opacity = '0';
+        input.style.pointerEvents = 'none';
+        input.style.transform = 'translate(-50%, -50%)';
+        document.body.appendChild(input);
+
+        let done = false;
+        const finish = (value) => {
+          if (done) return;
+          done = true;
+          if (input.parentNode) input.parentNode.removeChild(input);
+          if (value) callback(value);
+        };
+        input.addEventListener('change', () => finish(input.value));
+        input.addEventListener('cancel', () => finish(null));
+        input.click();
+      },
+
+      promptLink(urlValue, textValue, callback) {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal';
+        overlay.style.zIndex = '2000';
+
+        const content = document.createElement('div');
+        content.className = 'modal-content';
+
+        const urlGroup = document.createElement('div');
+        urlGroup.className = 'form-group';
+        const urlLabel = document.createElement('label');
+        urlLabel.textContent = this.t('editor.linkUrl');
+        const urlInput = document.createElement('input');
+        urlInput.type = 'text';
+        urlInput.value = urlValue;
+        urlGroup.appendChild(urlLabel);
+        urlGroup.appendChild(urlInput);
+        content.appendChild(urlGroup);
+
+        const textGroup = document.createElement('div');
+        textGroup.className = 'form-group';
+        const textLabel = document.createElement('label');
+        textLabel.textContent = this.t('editor.linkText');
+        const textInput = document.createElement('input');
+        textInput.type = 'text';
+        textInput.value = textValue;
+        textGroup.appendChild(textLabel);
+        textGroup.appendChild(textInput);
+        content.appendChild(textGroup);
+
+        const actions = document.createElement('div');
+        actions.className = 'modal-actions';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'secondary-btn';
+        cancelBtn.textContent = this.t('common.cancel');
+        const okBtn = document.createElement('button');
+        okBtn.className = 'primary-btn';
+        okBtn.textContent = this.t('common.confirm');
+        actions.appendChild(cancelBtn);
+        actions.appendChild(okBtn);
+        content.appendChild(actions);
+
+        overlay.appendChild(content);
+        document.body.appendChild(overlay);
+
+        let done = false;
+        const finish = (result) => {
+          if (done) return;
+          done = true;
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          if (result) callback(result);
+        };
+        const submit = () => finish({ url: urlInput.value, text: textInput.value });
+        const onKeydown = (e) => {
+          if (e.key === 'Enter') submit();
+          else if (e.key === 'Escape') finish(null);
+        };
+
+        cancelBtn.addEventListener('click', () => finish(null));
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) finish(null);
+        });
+        okBtn.addEventListener('click', submit);
+        urlInput.addEventListener('keydown', onKeydown);
+        textInput.addEventListener('keydown', onKeydown);
+
+        urlInput.focus();
+        urlInput.select();
+      },
+
       insertLink() {
         const ed = squireEditor;
         if (!ed) return;
-        const url = window.prompt(this.t('editor.linkPrompt'), 'https://');
-        if (url) {
-          ed.makeLink(url);
+        const selectedText = String(window.getSelection ? window.getSelection() : '').trim();
+        this.promptLink('https://', selectedText, (result) => {
+          const url = String(result.url || '').trim();
+          const text = String(result.text || '').trim();
+          if (!url) return;
+          if (text && text !== selectedText) {
+            ed.insertHTML('<a href="' + escapeHtml(url) + '">' + escapeHtml(text) + '</a>');
+          } else {
+            ed.makeLink(url);
+          }
           ed.focus();
-        }
+        });
       },
 
       async insertImage() {
@@ -919,22 +1081,31 @@
         }
         const to = this.composeTo.trim();
         const subject = this.composeSubject;
-        const body = squireEditor ? squireEditor.getHTML() : '';
+        const rawBody = squireEditor ? squireEditor.getHTML() : '';
         if (!to) {
           alert(this.t('mail.noRecipient'));
           return;
         }
 
         this.sending = true;
+        const extracted = extractInlineImages(rawBody);
         const mail = {
           to,
           subject,
-          body,
-          attachments: this.pendingAttachments.map((att) => ({
-            filename: att.filename,
-            content: att.content,
-            contentType: att.contentType
-          }))
+          body: extracted.html,
+          attachments: [
+            ...this.pendingAttachments.map((att) => ({
+              filename: att.filename,
+              content: att.content,
+              contentType: att.contentType
+            })),
+            ...extracted.images.map((img) => ({
+              filename: img.filename,
+              content: img.content,
+              contentType: img.mime,
+              cid: img.cid
+            }))
+          ]
         };
         try {
           await window.secxAPI.mail.sendMail(this.currentAccountId, mail);
