@@ -401,21 +401,18 @@ let loginCancelled = false;
 
   // 使用事件委托处理取消按钮
   document.getElementById('tabQuick').addEventListener('click', (e) => {
-    if (e.target.id === 'btnCancelMicrosoft' || e.target.id === 'btnCancelGmail') {
+    if (e.target.id === 'btnCancelMicrosoft') {
       loginCancelled = true;
     }
   });
 
   async function handleMicrosoftLogin() {
     const area = document.getElementById('microsoftLoginArea');
-    const gmailArea = document.getElementById('gmailLoginArea');
     const customTab = document.getElementById('tabCustom');
     const originalContent = area.innerHTML;
-    const gmailOriginal = gmailArea.innerHTML;
     
     loginCancelled = false;
     area.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>${await window.secxAPI.t('login.microsoftLogging')}</span><button id="btnCancelMicrosoft" class="secondary-btn" style="margin-left:auto;">${await window.secxAPI.t('common.cancel')}</button></div>`;
-    gmailArea.style.visibility = 'hidden';
     customTab.style.visibility = 'hidden';
     
     try {
@@ -432,46 +429,12 @@ let loginCancelled = false;
       if (!loginCancelled) alert((await window.secxAPI.t('mail.loginFailed')) + '：' + e.message);
     } finally {
       area.innerHTML = originalContent;
-      gmailArea.style.visibility = '';
       customTab.style.visibility = '';
       document.getElementById('btnMicrosoftLogin').addEventListener('click', handleMicrosoftLogin);
     }
   }
   
-  async function handleGmailLogin() {
-    const area = document.getElementById('gmailLoginArea');
-    const microsoftArea = document.getElementById('microsoftLoginArea');
-    const customTab = document.getElementById('tabCustom');
-    const originalContent = area.innerHTML;
-    const microsoftOriginal = microsoftArea.innerHTML;
-    
-    loginCancelled = false;
-    area.innerHTML = `<div style="display:flex;align-items:center;gap:10px;padding:12px 0;"><span>${await window.secxAPI.t('login.gmailLogging')}</span><button id="btnCancelGmail" class="secondary-btn" style="margin-left:auto;">${await window.secxAPI.t('common.cancel')}</button></div>`;
-    microsoftArea.style.visibility = 'hidden';
-    customTab.style.visibility = 'hidden';
-    
-    try {
-      const result = await window.secxAPI.mail.startGmailLogin();
-      if (loginCancelled) {
-        document.getElementById('accountModal').classList.add('hidden');
-        return;
-      }
-      if (result.success) {
-        await loadAccounts();
-        document.getElementById('accountModal').classList.add('hidden');
-      }
-    } catch (e) {
-      if (!loginCancelled) alert((await window.secxAPI.t('mail.loginFailed')) + '：' + e.message);
-    } finally {
-      area.innerHTML = originalContent;
-      microsoftArea.style.visibility = '';
-      customTab.style.visibility = '';
-      document.getElementById('btnGmailLogin').addEventListener('click', handleGmailLogin);
-    }
-  }
-
   document.getElementById('btnMicrosoftLogin').addEventListener('click', handleMicrosoftLogin);
-  document.getElementById('btnGmailLogin').addEventListener('click', handleGmailLogin);
 
   document.getElementById('btnSaveCustom').addEventListener('click', async () => {
     const account = {
@@ -1297,11 +1260,14 @@ function renderMessageDetail(msg, contentEl, subjectEl, fromEl, dateEl) {
   fromEl.textContent = msg.from || '';
   dateEl.textContent = msg.date || '';
 
+  const isDark = document.body.classList.contains('dark');
+  const attachmentLinkColor = isDark ? '#4da6ff' : '#0066cc';
+
   let attachmentsHtml = '';
   if (msg.attachments && msg.attachments.length > 0) {
     attachmentsHtml = `<div class="attachments" style="margin-bottom:12px;"><strong>${$t('mail.attachmentsCount')}:</strong><ul style="list-style:none;padding:0;margin:4px 0;">`;
     msg.attachments.forEach((att, idx) => {
-      attachmentsHtml += `<li style="padding:4px 0;"><a href="#" class="attachment-link" data-index="${idx}" onclick="return false;" style="color:#0066cc;cursor:pointer;text-decoration:underline;">📎 ${escapeHtml(att.filename)} (${formatSize(att.size)})</a></li>`;
+      attachmentsHtml += `<li style="padding:4px 0;"><a href="#" class="attachment-link" data-index="${idx}" onclick="return false;" style="color:${attachmentLinkColor};cursor:pointer;text-decoration:underline;">📎 ${escapeHtml(att.filename)} (${formatSize(att.size)})</a></li>`;
     });
     attachmentsHtml += '</ul></div>';
   }
@@ -1315,15 +1281,12 @@ function renderMessageDetail(msg, contentEl, subjectEl, fromEl, dateEl) {
   iframe.addEventListener('contextmenu', e => e.preventDefault());
 
   const body = msg.html || msg.text || `<p>${$t('common.noContent')}</p>`;
-  const isDark = document.body.classList.contains('dark');
-  const bgColor = isDark ? '#1e1e20' : '#fff';
-  const textColor = isDark ? '#e0e0e0' : '#333';
-  const linkColor = isDark ? '#4da6ff' : '#0066cc';
 
   const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><base target="_blank"><style>
-    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:${bgColor};color:${textColor};}
+    :root{color-scheme:light;}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:16px;word-wrap:break-word;background:#fff;color:#333;}
     img{max-width:100%;}
-    a{color:${linkColor};}
+    a{color:#0066cc;}
   </style></head><body>${body}</body></html>`;
   iframe.srcdoc = doc;
   contentEl.innerHTML = attachmentsHtml;

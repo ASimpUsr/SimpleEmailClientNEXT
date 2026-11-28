@@ -67,9 +67,6 @@ contextBridge.exposeInMainWorld('secxAPI', {
 
     // Microsoft 登录
     startMicrosoftLogin: () => ipcRenderer.invoke('mail:microsoft:login'),
-    microsoftCallback: (code) => ipcRenderer.invoke('mail:microsoft:callback', code),
-    
-    // Gmail 登录
-    startGmailLogin: () => ipcRenderer.invoke('mail:gmail:login')
+    microsoftCallback: (code) => ipcRenderer.invoke('mail:microsoft:callback', code)
   }
 });

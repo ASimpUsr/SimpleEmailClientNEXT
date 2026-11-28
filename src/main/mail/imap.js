@@ -11,9 +11,9 @@ function isNeteaseEmail(email) {
   return NETEASE_DOMAINS.includes(domain);
 }
 
-function createImapClient(account) {
+async function createImapClient(account) {
   const config = getConfig();
-  const password = config.security.encryptCredentials ? decrypt(account.password) : account.password;
+  const password = config.security.encryptCredentials ? await decrypt(account.password) : account.password;
   
   const options = {
     host: account.imap.host,
@@ -39,7 +39,7 @@ function createImapClient(account) {
 }
 
 async function listFolders(account) {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const tree = await client.listTree();
@@ -65,7 +65,7 @@ async function listFolders(account) {
 }
 
 async function listMessages(account, folder, page = 1, pageSize = 30) {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const lock = await client.getMailboxLock(folder);
@@ -99,7 +99,7 @@ async function listMessages(account, folder, page = 1, pageSize = 30) {
 }
 
 async function getMessage(account, uid, folder = 'INBOX') {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const lock = await client.getMailboxLock(folder);
@@ -130,7 +130,7 @@ async function getMessage(account, uid, folder = 'INBOX') {
 }
 
 async function deleteMessage(account, uid, folder = 'INBOX') {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const lock = await client.getMailboxLock(folder);
@@ -146,7 +146,7 @@ async function deleteMessage(account, uid, folder = 'INBOX') {
 }
 
 async function moveMessage(account, uid, destination) {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const lock = await client.getMailboxLock('INBOX');
@@ -162,7 +162,7 @@ async function moveMessage(account, uid, destination) {
 }
 
 async function searchMessages(account, folder, query, page = 1, pageSize = 30) {
-  const client = createImapClient(account);
+  const client = await createImapClient(account);
   try {
     await client.connect();
     const lock = await client.getMailboxLock(folder);

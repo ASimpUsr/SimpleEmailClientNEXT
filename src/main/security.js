@@ -1,28 +1,69 @@
 const { safeStorage } = require('electron');
 
-function encrypt(plainText) {
-  if (!safeStorage.isEncryptionAvailable()) {
-    return Buffer.from(plainText).toString('base64');
+// 存储前缀，用于区分加密数据与明文回退数据
+const ENC_PREFIX = 'enc:';
+const PLAIN_PREFIX = 'plain:';
+
+async function encrypt(plainText) {
+  if (plainText == null) return '';
+  const text = String(plainText);
+
+  const isAvailable = await safeStorage.isAsyncEncryptionAvailable();
+  if (!isAvailable) {
+    // 加密不可用时回退为明文 base64，并加前缀标记
+    return PLAIN_PREFIX + Buffer.from(text, 'utf8').toString('base64');
   }
-  const buf = safeStorage.encryptString(plainText);
-  return buf.toString('base64');
+
+  const buf = await safeStorage.encryptStringAsync(text);
+  return ENC_PREFIX + buf.toString('base64');
 }
 
-function decrypt(encryptedBase64) {
-  if (!encryptedBase64) return '';
-  const isAvailable = safeStorage.isEncryptionAvailable();
-  try {
-    if (!isAvailable) {
-      return Buffer.from(encryptedBase64, 'base64').toString();
-    }
-    const buf = Buffer.from(encryptedBase64, 'base64');
-    return safeStorage.decryptString(buf);
-  } catch (e) {
-    if (!isAvailable) return '';
+async function decrypt(stored) {
+  if (!stored) return '';
+
+  const isAvailable = await safeStorage.isAsyncEncryptionAvailable();
+
+  // 新格式：明文回退
+  if (stored.startsWith(PLAIN_PREFIX)) {
     try {
-      const raw = Buffer.from(encryptedBase64, 'base64').toString('utf-8');
-      if (/^[\x00-\x7F]+$/.test(raw)) return raw;
-    } catch (_) { /* ignore */ }
+      return Buffer.from(stored.slice(PLAIN_PREFIX.length), 'base64').toString('utf8');
+    } catch (e) {
+      console.error('Decrypt failed:', e.message);
+      return '';
+    }
+  }
+
+  // 新格式：加密数据
+  if (stored.startsWith(ENC_PREFIX)) {
+    if (!isAvailable) {
+      console.error('Decrypt failed: encryption is not available');
+      return '';
+    }
+    try {
+      const buf = Buffer.from(stored.slice(ENC_PREFIX.length), 'base64');
+      const { result } = await safeStorage.decryptStringAsync(buf);
+      return result;
+    } catch (e) {
+      console.error('Decrypt failed:', e.message);
+      return '';
+    }
+  }
+
+  // 兼容旧数据（无前缀）
+  if (isAvailable) {
+    try {
+      const buf = Buffer.from(stored, 'base64');
+      const { result } = await safeStorage.decryptStringAsync(buf);
+      return result;
+    } catch (e) {
+      console.error('Decrypt failed:', e.message);
+    }
+  }
+
+  // 兜底：可能是旧版本在加密不可用时保存的 base64 明文
+  try {
+    return Buffer.from(stored, 'base64').toString('utf8');
+  } catch (e) {
     console.error('Decrypt failed:', e.message);
     return '';
   }

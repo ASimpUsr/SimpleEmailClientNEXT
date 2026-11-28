@@ -1,6 +1,7 @@
 const { Client } = require('@microsoft/microsoft-graph-client');
 const { shell, BrowserWindow } = require('electron');
 const { getConfig, setConfig } = require('../config');
+const { encrypt } = require('../security');
 
 const CLIENT_ID = '7fb58687-b9e5-49e4-835b-30205891e533';
 const REDIRECT_URI = 'https://login.microsoftonline.com/common/oauth2/nativeclient';
@@ -107,8 +108,13 @@ async function exchangeToken(code) {
 }
 
 async function ensureToken(account) {
-  if (Date.now() < account.expiresAt) return account.accessToken;
-  
+  const hasValidToken = account.accessToken && account.expiresAt && Date.now() < account.expiresAt - 60000;
+  if (hasValidToken) return account.accessToken;
+
+  if (!account.refreshToken) {
+    throw new Error('登录状态已失效，请重新登录该账户');
+  }
+
   // 刷新 token
   const response = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
     method: 'POST',
@@ -122,20 +128,29 @@ async function ensureToken(account) {
   });
 
   const data = await response.json();
-  if (data.error) throw new Error('Token refresh failed');
-  
+  if (data.error) throw new Error(`登录状态已失效，请重新登录该账户（${data.error_description || data.error}）`);
+
   account.accessToken = data.access_token;
-  account.refreshToken = data.refresh_token;
+  account.refreshToken = data.refresh_token || account.refreshToken;
   account.expiresAt = Date.now() + data.expires_in * 1000;
 
   const config = getConfig();
-  const idx = config.accounts.findIndex(a => a.email === account.email);
+  const idx = config.accounts.findIndex(a => a.id === account.id || a.email === account.email);
   if (idx !== -1) {
-    config.accounts[idx] = { ...config.accounts[idx], ...account };
+    const stored = {
+      ...config.accounts[idx],
+      accessToken: account.accessToken,
+      refreshToken: account.refreshToken,
+      expiresAt: account.expiresAt
+    };
+    if (config.security.encryptCredentials) {
+      stored.accessToken = await encrypt(account.accessToken);
+      stored.refreshToken = await encrypt(account.refreshToken);
+    }
+    config.accounts[idx] = stored;
     setConfig('accounts', config.accounts);
   }
-  
-  // 保存更新后的账户
+
   return data.access_token;
 }
 

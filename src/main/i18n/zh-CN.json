@@ -50,8 +50,6 @@
     "smtpServer": "SMTP 服务器",
     "smtpPort": "SMTP 端口",
     "quickLogin": "快捷登录",
-    "gmailLogin": "使用 Google 账户登录",
-    "gmailHint": "支持 Gmail 和 Google Workspace 账户",
     "microsoftHint": "支持 Outlook、Hotmail、Office 365 账户",
     "sslConnection": "SSL 连接"
   },
@@ -165,8 +163,7 @@
     "deleteAccount": "确定删除此账户？"
   },
   "login": {
-    "microsoftLogging": "正在使用 Microsoft 登录...",
-    "gmailLogging": "正在使用 Google 登录..."
+    "microsoftLogging": "正在使用 Microsoft 登录..."
   },
   "error": {
     "loadFailed": "加载失败",

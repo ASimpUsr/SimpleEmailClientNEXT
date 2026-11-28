@@ -158,7 +158,7 @@
             
             const nameSpan = item.querySelector('.name');
             nameSpan.style.cursor = 'pointer';
-            nameSpan.style.color = '#0066cc';
+            nameSpan.style.color = document.body.classList.contains('dark') ? '#4da6ff' : '#0066cc';
             nameSpan.style.textDecoration = 'underline';
             nameSpan.addEventListener('click', async () => {
               nameSpan.textContent = '下载中...';

@@ -50,8 +50,6 @@
     "smtpServer": "SMTP server",
     "smtpPort": "SMTP port",
     "quickLogin": "Quick Login",
-    "gmailLogin": "Sign in with Google",
-    "gmailHint": "Supports Gmail and Google Workspace accounts",
     "microsoftHint": "Supports Outlook, Hotmail, Office 365 accounts",
     "sslConnection": "SSL Connection"
   },
@@ -165,8 +163,7 @@
     "deleteAccount": "Are you sure you want to delete this account?"
   },
   "login": {
-    "microsoftLogging": "Signing in with Microsoft...",
-    "gmailLogging": "Signing in with Google..."
+    "microsoftLogging": "Signing in with Microsoft..."
   },
   "error": {
     "loadFailed": "Load failed",

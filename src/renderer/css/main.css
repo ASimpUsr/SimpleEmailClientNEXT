@@ -721,6 +721,7 @@ body.dark .mail-loading {
 
 /* 深色模式 */
 body.dark {
+  color-scheme: dark;
   color: #e0e0e0;
   background: #1e1e20;
 }
@@ -733,7 +734,8 @@ body.dark .sidebar-header {
   background: #252528;
 }
 body.dark .sidebar-header h2 { color: #e0e0e0; }
-body.dark .section-header { color: #888; }
+body.dark .section-header { color: #a0a0a0; }
+body.dark .section-header img { filter: invert(1); }
 body.dark .icon-btn { color: #b0b0b0; }
 body.dark .icon-btn:hover { background: #333; }
 body.dark .icon-btn img { filter: invert(1); }
@@ -745,7 +747,7 @@ body.dark .account-list li:hover, body.dark .folder-tree li:hover {
 }
 body.dark .account-list li.active, body.dark .folder-tree li.active {
   background: #1a3a5c;
-  color: #7bb8ff;
+  color: #cfe2ff;
 }
 body.dark .sidebar-footer {
   border-top-color: #333;
@@ -780,8 +782,11 @@ body.dark .mail-item.active { background: #1a3a5c; }
 body.dark .mail-item.unread { background: #1e1e20; }
 body.dark .mail-item.starred { background: #2a2618; }
 body.dark .mail-item .from { color: #ccc; }
-body.dark .mail-item .subject { color: #999; }
-body.dark .mail-item .date { color: #777; }
+body.dark .mail-item .subject { color: #a8a8a8; }
+body.dark .mail-item .date { color: #9a9a9a; }
+body.dark .mail-item.active .from { color: #e8f0ff; }
+body.dark .mail-item.active .subject { color: #c6d6ea; }
+body.dark .mail-item.active .date { color: #a4bad6; }
 body.dark .mail-preview-panel {
   background: #1e1e20;
 }
@@ -790,13 +795,13 @@ body.dark .mail-meta {
   color: #bbb;
   background: #252528;
 }
-body.dark .mail-meta strong { color: #999; }
+body.dark .mail-meta strong { color: #b0b0b0; }
 body.dark .mail-content {
   color: #ccc;
   background: #1e1e20;
 }
 body.dark .mail-content iframe {
-  background: #1e1e20;
+  background: #fff;
 }
 body.dark .context-menu {
   background: #2a2a2d;
@@ -811,8 +816,9 @@ body.dark .modal-content {
 }
 body.dark .modal-content h3 { color: #e0e0e0; }
 body.dark .account-tabs { border-bottom-color: #333; }
-body.dark .tab-btn { color: #999; }
+body.dark .tab-btn { color: #b0b0b0; }
 body.dark .tab-btn.active { color: #7bb8ff; border-bottom-color: #7bb8ff; }
+body.dark .hint { color: #a0a0a0; }
 body.dark .form-group label { color: #aaa; }
 body.dark .form-group input, body.dark .form-group textarea, body.dark .form-group select {
   background: #2a2a2d;
@@ -832,6 +838,8 @@ body.dark .pagination-btn {
   color: #bbb;
 }
 body.dark .pagination-btn:hover { background: #333; }
+body.dark .pagination-btn:disabled { background: #242426; color: #777; border-color: #3a3a3d; }
+body.dark .pagination-ellipsis { color: #a0a0a0; }
 body.dark .pagination-number {
   background: #2a2a2d;
   border-color: #444;
@@ -847,6 +855,7 @@ body.dark .secondary-btn {
   color: #bbb;
 }
 body.dark .secondary-btn:hover { background: #333; }
+body.dark .secondary-btn img { filter: invert(1); }
 body.dark .primary-btn { background: #1557b0; }
 body.dark .primary-btn:hover { background: #1967d2; }
 body.dark .danger-btn { background: #b3261e; }
@@ -855,7 +864,7 @@ body.dark .settings-body { background: #1e1e20; }
 body.dark .settings-header { border-bottom-color: #333; }
 body.dark .settings-header h2 { color: #e0e0e0; }
 body.dark .settings-tabs { border-bottom-color: #333; }
-body.dark .settings-tab { color: #999; }
+body.dark .settings-tab { color: #b0b0b0; }
 body.dark .settings-tab.active { color: #7bb8ff; border-bottom-color: #7bb8ff; }
 body.dark .settings-actions { border-top-color: #333; }
 body.dark .settings-actions button {
@@ -865,12 +874,14 @@ body.dark .settings-actions button {
 }
 body.dark .settings-actions button:hover { background: #333; }
 body.dark .setting-item > label { color: #bbb; }
-body.dark .setting-item .desc { color: #999; }
-body.dark .setting-item select, body.dark .setting-item input[type="number"] {
+body.dark .setting-item .desc { color: #a8a8a8; }
+body.dark .setting-item select, body.dark .setting-item input[type="number"], body.dark .setting-item input[type="text"] {
   background: #2a2a2d;
   border-color: #444;
   color: #ccc;
 }
 body.dark .attachment-item { background: #2a2a2d; }
 body.dark .attachment-item .name { color: #ccc; }
-body.dark .attachment-item .size { color: #999; }
+body.dark .attachment-item .size { color: #a8a8a8; }
+body.dark .attachment-item .remove { color: #a8a8a8; }
+body.dark a { color: #4da6ff; }

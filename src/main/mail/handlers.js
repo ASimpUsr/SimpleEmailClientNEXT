@@ -4,7 +4,6 @@ const { encrypt, decrypt } = require('../security');
 const imap = require('./imap');
 const smtp = require('./smtp');
 const graph = require('./graph');
-const gmail = require('./gmail');
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -15,26 +14,26 @@ function getAccountById(id) {
   return config.accounts.find(a => a.id === id);
 }
 
-function decryptAccount(account) {
-  if (!account || account.type === 'gmail') return account;
+async function decryptAccount(account) {
+  if (!account) return account;
   if (account.type === 'graph') {
     const acc = { ...account };
     if (getConfig().security.encryptCredentials) {
-      acc.accessToken = decrypt(account.accessToken);
-      acc.refreshToken = decrypt(account.refreshToken);
+      acc.accessToken = await decrypt(account.accessToken);
+      acc.refreshToken = await decrypt(account.refreshToken);
     }
     return acc;
   }
   return account;
 }
 
-function saveOAuthAccount(result) {
+async function saveOAuthAccount(result) {
   const config = getConfig();
   const account = { ...result.account, id: generateId() };
 
   if (config.security.encryptCredentials && account.accessToken) {
-    account.accessToken = encrypt(account.accessToken);
-    account.refreshToken = encrypt(account.refreshToken);
+    account.accessToken = await encrypt(account.accessToken);
+    account.refreshToken = await encrypt(account.refreshToken);
   }
 
   config.accounts.push(account);
@@ -59,7 +58,7 @@ function registerMailHandlers() {
     
     // 加密密码
     if (config.security.encryptCredentials && account.password) {
-      account.password = encrypt(account.password);
+      account.password = await encrypt(account.password);
     }
     
     config.accounts.push(account);
@@ -77,14 +76,7 @@ function registerMailHandlers() {
   // Microsoft 登录
   ipcMain.handle('mail:microsoft:login', async () => {
     const result = await graph.startMicrosoftLogin();
-    if (result.success) return saveOAuthAccount(result);
-    return result;
-  });
-
-  // Gmail 登录
-  ipcMain.handle('mail:gmail:login', async () => {
-    const result = await gmail.startGmailLogin();
-    if (result.success) return saveOAuthAccount(result);
+    if (result.success) return await saveOAuthAccount(result);
     return result;
   });
 
@@ -94,9 +86,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.listFolders(decryptAccount(account));
-    } else if (account.type === 'gmail') {
-      return await gmail.listFolders(decryptAccount(account));
+      return await graph.listFolders(await decryptAccount(account));
     } else {
       return await imap.listFolders(account);
     }
@@ -108,9 +98,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.listMessages(decryptAccount(account), folder, page, pageSize);
-    } else if (account.type === 'gmail') {
-      return await gmail.listMessages(decryptAccount(account), folder, page, pageSize);
+      return await graph.listMessages(await decryptAccount(account), folder, page, pageSize);
     } else {
       return await imap.listMessages(account, folder, page, pageSize);
     }
@@ -122,9 +110,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.getMessage(decryptAccount(account), uid, folder);
-    } else if (account.type === 'gmail') {
-      return await gmail.getMessage(decryptAccount(account), uid, folder);
+      return await graph.getMessage(await decryptAccount(account), uid, folder);
     } else {
       return await imap.getMessage(account, uid, folder || 'INBOX');
     }
@@ -136,9 +122,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.sendMail(decryptAccount(account), mail);
-    } else if (account.type === 'gmail') {
-      return await gmail.sendMail(decryptAccount(account), mail);
+      return await graph.sendMail(await decryptAccount(account), mail);
     } else {
       return await smtp.sendMail(account, mail);
     }
@@ -150,9 +134,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.deleteMessage(decryptAccount(account), uid);
-    } else if (account.type === 'gmail') {
-      return await gmail.deleteMessage(decryptAccount(account), uid);
+      return await graph.deleteMessage(await decryptAccount(account), uid);
     } else {
       return await imap.deleteMessage(account, uid, folder || 'INBOX');
     }
@@ -167,7 +149,7 @@ function registerMailHandlers() {
       return await imap.moveMessage(account, uid, destination);
     }
     if (account.type === 'graph') {
-      return await graph.moveMessage(decryptAccount(account), uid, destination);
+      return await graph.moveMessage(await decryptAccount(account), uid, destination);
     }
     throw new Error('当前账户类型不支持移动邮件');
   });
@@ -177,7 +159,7 @@ function registerMailHandlers() {
     const account = getAccountById(accountId);
     if (!account) throw new Error('账户不存在');
     if (account.type === 'graph') {
-      return await graph.getAttachmentContent(decryptAccount(account), messageId, attachmentId);
+      return await graph.getAttachmentContent(await decryptAccount(account), messageId, attachmentId);
     }
     return null;
   });
@@ -188,9 +170,7 @@ function registerMailHandlers() {
     if (!account) throw new Error('账户不存在');
     
     if (account.type === 'graph') {
-      return await graph.searchMessages(decryptAccount(account), folder, query, page, pageSize);
-    } else if (account.type === 'gmail') {
-      return await gmail.searchMessages(decryptAccount(account), folder, query, page, pageSize);
+      return await graph.searchMessages(await decryptAccount(account), folder, query, page, pageSize);
     } else {
       return await imap.searchMessages(account, folder, query, page, pageSize);
     }
@@ -203,7 +183,7 @@ function registerMailHandlers() {
     if (index === -1) throw new Error('账户不存在');
 
     if (updates.password && config.security.encryptCredentials) {
-      updates.password = encrypt(updates.password);
+      updates.password = await encrypt(updates.password);
     }
 
     config.accounts[index] = { ...config.accounts[index], ...updates };

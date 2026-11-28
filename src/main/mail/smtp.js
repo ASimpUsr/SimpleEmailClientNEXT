@@ -29,7 +29,7 @@ function getTransporterCacheKey(account) {
 
 async function sendMail(account, mail) {
   const config = getConfig();
-  const password = config.security.encryptCredentials ? decrypt(account.password) : account.password;
+  const password = config.security.encryptCredentials ? await decrypt(account.password) : account.password;
 
   const cacheKey = getTransporterCacheKey(account);
   let transporter = transporterCache.get(cacheKey);
