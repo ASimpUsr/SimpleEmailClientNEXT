@@ -42,11 +42,6 @@ contextBridge.exposeInMainWorld('secxAPI', {
     return () => ipcRenderer.removeListener('attachment:progress', handler);
   },
 
-  // MailTo
-  registerMailto: () => ipcRenderer.invoke('mailto:register'),
-  unregisterMailto: () => ipcRenderer.invoke('mailto:unregister'),
-  isMailtoRegistered: () => ipcRenderer.invoke('mailto:isRegistered'),
-  onMailtoData: (callback) => ipcRenderer.on('mailto-data', (_, url) => callback(url)),
   onI18nChanged: (callback) => ipcRenderer.on('i18n:changed', callback),
   onThemeChanged: (callback) => ipcRenderer.on('theme:changed', callback),
   onSettingsShow: (callback) => ipcRenderer.on('settings:show', callback),

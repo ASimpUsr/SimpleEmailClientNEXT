@@ -15,7 +15,6 @@ const defaultConfig = {
     autoRefresh: true,
     refreshInterval: 300,
     mailPageSize: 30,
-    mailtoEnabled: false,
     userDataPath: ''
   },
   security: {

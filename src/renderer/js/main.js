@@ -351,7 +351,6 @@ function loadSettingsValues() {
     document.getElementById('settingAutoRefresh').checked = config.general.autoRefresh !== false;
     document.getElementById('settingRefreshInterval').value = config.general.refreshInterval || 300;
     document.getElementById('settingMailPageSize').value = config.general.mailPageSize || 30;
-    document.getElementById('settingMailto').checked = config.general.mailtoEnabled || false;
     document.getElementById('settingEncryptCred').checked = config.security.encryptCredentials !== false;
     document.getElementById('settingMicrosoftSSL').checked = config.security.microsoftLoginSSL || false;
     document.getElementById('settingMailJS').checked = config.security.allowMailJavaScript || false;
@@ -839,7 +838,6 @@ let loginCancelled = false;
       'general.autoRefresh': document.getElementById('settingAutoRefresh').checked,
       'general.refreshInterval': parseInt(document.getElementById('settingRefreshInterval').value) || 300,
       'general.mailPageSize': parseInt(document.getElementById('settingMailPageSize').value) || 30,
-      'general.mailtoEnabled': document.getElementById('settingMailto').checked,
       'security.encryptCredentials': document.getElementById('settingEncryptCred').checked,
       'security.microsoftLoginSSL': document.getElementById('settingMicrosoftSSL').checked,
       'security.allowMailJavaScript': document.getElementById('settingMailJS').checked,

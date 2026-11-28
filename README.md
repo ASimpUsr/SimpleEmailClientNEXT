@@ -23,7 +23,6 @@ A lightweight, cross-platform desktop email client built with Electron. Supports
 - **Attachment Handling** - Preview and download attachments
 - **Dark Mode** - Follows system theme or manual preference
 - **Multi-language** - Supports English and Simplified Chinese
-- **MailTo Protocol** - Register to open mailto links directly in the app
 
 ## Download
 
@@ -58,7 +57,6 @@ Settings can be configured in the app:
 - Auto-refresh interval
 - Mail page size
 - Security options (credential encryption, sandbox settings, DevTools)
-- MailTo protocol registration
 
 ## Security
 
@@ -97,4 +95,3 @@ GPL-3.0 License - See [LICENSE](LICENSE) file for details.
 [Webside](https://asimpusr.github.io/SECNWebside/)
 |
 [Privacy Policy](https://asimpusr.github.io/SECNWebside/privacy.html)
-

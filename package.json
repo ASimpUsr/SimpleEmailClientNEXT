@@ -48,14 +48,6 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Simple Email Client NEXT"
     },
-    "protocols": [
-      {
-        "name": "MailTo",
-        "schemes": [
-        ],
-        "role": "Editor"
-      }
-    ],
     "files": [
       "src/**/*",
       "assets/**/*",

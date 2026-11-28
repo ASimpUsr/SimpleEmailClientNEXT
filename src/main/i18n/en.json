@@ -21,8 +21,6 @@
     "themeDark": "Dark",
     "autoRefresh": "Auto refresh inbox",
     "refreshInterval": "Refresh interval (seconds)",
-    "mailtoRegister": "Register MailTo protocol",
-    "mailtoRegisterDesc": "Registering makes mailto links open this app automatically",
     "mailPageSize": "Emails per page",
     "userDataPath": "User Directory",
     "userDataPathDesc": "Attachments, account keys and caches are stored here",

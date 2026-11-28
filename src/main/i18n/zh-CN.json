@@ -21,8 +21,6 @@
     "themeDark": "深色",
     "autoRefresh": "自动刷新收件箱",
     "refreshInterval": "刷新间隔（秒）",
-    "mailtoRegister": "注册 MailTo 协议",
-    "mailtoRegisterDesc": "注册后点击网页 mailto 链接将自动打开本程序",
     "mailPageSize": "邮件单页显示数量",
     "userDataPath": "用户目录",
     "userDataPathDesc": "附件、账户密钥和缓存文件将存储在此目录下",

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, shell, clipboard, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, dialog } = require('electron');
 const path = require('path');
 const { initConfig, getConfig, setConfig, getBaseDataPath, ensureBaseDir } = require('./config');
 const { initI18n, t, getAllStrings } = require('./i18n');
@@ -9,7 +9,6 @@ const fs = require('fs');
 const os = require('os');
 
 let mainWindow = null;
-let mailtoWindow = null;
 let settingsWindow = null;
 let previewWindow = null;
 let refreshTimer = null;
@@ -52,14 +51,12 @@ function stopAutoRefresh() {
 }
 
 
-// 单实例锁，处理 mailto 协议
+// 单实例锁
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (event, commandLine) => {
-    const mailtoArg = commandLine.find(arg => arg.startsWith('mailto:'));
-    if (mailtoArg) openMailtoWindow(mailtoArg);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -110,36 +107,6 @@ function createMainWindow() {
     mainWindow = null;
     stopAutoRefresh();
   });
-}
-
-function openMailtoWindow(mailtoUrl) {
-  if (!getConfig().general.mailtoEnabled) return;
-
-  if (mailtoWindow) {
-    mailtoWindow.focus();
-    mailtoWindow.webContents.send('mailto-data', mailtoUrl);
-    return;
-  }
-
-  mailtoWindow = new BrowserWindow({
-    width: 560,
-    height: 480,
-    resizable: true,
-    parent: mainWindow,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-
-  mailtoWindow.setMenuBarVisibility(false);
-  mailtoWindow.loadFile(path.join(__dirname, '../renderer/mailto.html'));
-  mailtoWindow.webContents.on('did-finish-load', () => {
-    mailtoWindow.webContents.send('mailto-data', mailtoUrl);
-  });
-
-  mailtoWindow.on('closed', () => { mailtoWindow = null; });
 }
 
 function openSettingsWindow() {
@@ -404,33 +371,10 @@ ipcMain.handle('attachment:download', async (_, attachment) => {
   }
 });
 
-// 注册 mailto 协议
-ipcMain.handle('mailto:register', () => {
-  if (process.platform === 'win32') {
-    app.setAsDefaultProtocolClient('mailto');
-  }
-  return true;
-});
-ipcMain.handle('mailto:unregister', () => {
-  if (process.platform === 'win32') {
-    app.removeAsDefaultProtocolClient('mailto');
-  }
-  return true;
-});
-ipcMain.handle('mailto:isRegistered', () => {
-  return app.isDefaultProtocolClient('mailto');
-});
-
 app.whenReady().then(() => {
   initConfig();
   initI18n();
   registerMailHandlers();
-
-  // 处理启动时的 mailto 参数
-  const mailtoArg = process.argv.find(arg => arg.startsWith('mailto:'));
-  if (mailtoArg && getConfig().general.mailtoEnabled) {
-    openMailtoWindow(mailtoArg);
-  }
 
   createMainWindow();
   
