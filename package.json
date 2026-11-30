@@ -8,8 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "build": "electron-builder",
-    "build:portable": "electron-builder --win portable",
+    "build": "electron-builder --publish never",
     "build:setup": "electron-builder --win nsis"
   },
   "dependencies": {
@@ -43,6 +42,20 @@
       ],
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "category": "Network",
+      "maintainer": "ASimpUsr",
+      "synopsis": "A lightweight cross-platform email client built with Electron"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -70,7 +83,7 @@
       "!node_modules/better-sqlite3/deps/**/*",
       "!node_modules/better-sqlite3/src/**/*",
       "!node_modules/better-sqlite3/binding.gyp",
-      "!node_modules/better-sqlite3/prebuilds/{darwin-arm64,darwin-x64,linux-arm64,linux-x64,linuxmusl-arm64,linuxmusl-x64,win32-arm64}.node",
+      "!node_modules/better-sqlite3/prebuilds/{darwin-arm64,darwin-x64,linux-arm64,linuxmusl-arm64,linuxmusl-x64,win32-arm64}.node",
 
       "!**/*.{iml,o,hprof,orig,pyc,pyo,rbc,swp,csproj,sln,xproj}"
     ],
