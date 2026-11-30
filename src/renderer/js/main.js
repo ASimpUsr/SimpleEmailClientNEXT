@@ -392,8 +392,10 @@
       async loadAccounts() {
         const accounts = await window.secxAPI.mail.listAccounts();
         this.accounts = accounts;
+        // 凭据损坏的账户仅展示（点击时提示），不参与自动选择
+        const usable = accounts.filter((a) => !a.broken);
 
-        const stillExists = accounts.some((a) => a.id === this.currentAccountId);
+        const stillExists = usable.some((a) => a.id === this.currentAccountId);
         if (!stillExists) {
           this.currentAccountId = null;
           this.currentFolder = 'INBOX';
@@ -403,14 +405,20 @@
           this.selectedUid = null;
         }
 
-        if (accounts.length > 0 && !this.currentAccountId) {
-          this.selectAccount(accounts[0].id);
-        } else if (accounts.length === 0) {
+        if (usable.length > 0 && !this.currentAccountId) {
+          this.selectAccount(usable[0].id);
+        } else if (usable.length === 0) {
           this.folders = [];
+          this.messages = [];
         }
       },
 
       async selectAccount(accountId) {
+        const acc = this.accounts.find((a) => a.id === accountId);
+        if (acc && acc.broken) {
+          alert(this.t('mail.accountBroken'));
+          return;
+        }
         this.currentAccountId = accountId;
         await Promise.all([this.loadFolders(), this.loadMessages()]);
         this.setupAutoRefresh();
@@ -517,6 +525,9 @@
           const msg = cleanIpcError(e);
           if (msg.includes('登录状态已失效')) {
             this.listError = msg;
+          } else if (msg.includes('__ACCOUNT_BROKEN__')) {
+            // 凭据损坏的账户已由主进程弹窗处理，这里静默降级，不误报登录失效
+            this.listError = '';
           }
           // 无法联网：回退到缓存分页读取，保证已缓存页仍可离线浏览
           await this.loadCachedPage(accountId, folder, pageNumber);
@@ -728,23 +739,8 @@
         ]);
       },
 
-      onIframeLoad(e) {
-        const iframe = e.target;
-        try {
-          const doc = iframe.contentDocument;
-          if (doc) {
-            doc.addEventListener('contextmenu', (ev) => {
-              ev.preventDefault();
-              if (this.currentMailUid) {
-                const rect = iframe.getBoundingClientRect();
-                this.showMailContentMenu(ev.clientX + rect.left, ev.clientY + rect.top);
-              }
-            });
-          }
-        } catch (err) {
-          // srcdoc 同源，通常可访问；异常时忽略
-        }
-      },
+      // 邮件正文 iframe 因 sandbox 无 allow-same-origin 而跨源，无法直接监听其内部右键；
+      // 右键改由主进程 context-menu 事件捕获后转发（见 init 中的 onMailIframeContextMenu）。
 
       // ---------- 移动邮件 ----------
       async openMoveModal() {
@@ -1712,6 +1708,18 @@
         window.secxAPI.onSettingsShow(() => {
           this.loadSettingsValues();
           this.showSettings = true;
+        });
+
+        // 主进程处理完损坏账户（忽略/清空）后，刷新账户列表
+        window.secxAPI.onAccountsChanged(() => {
+          this.loadAccounts();
+        });
+
+        // 邮件正文 iframe（跨源 sandbox）内的右键由主进程捕获后转发，在此显示邮件内容菜单
+        window.secxAPI.onMailIframeContextMenu((data) => {
+          if (data && this.currentMailUid) {
+            this.showMailContentMenu(data.x, data.y);
+          }
         });
 
         // 修复：系统主题跟随只注册一次，避免每次 applyTheme 重复绑定

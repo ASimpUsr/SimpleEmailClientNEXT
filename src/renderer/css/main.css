@@ -101,6 +101,7 @@ body.dark .modal-close img { filter: invert(1); }
 }
 .account-list li:hover, .folder-tree li:hover { background: rgba(0,0,0,0.04); }
 .account-list li.active, .folder-tree li.active { background: #e8f0fe; color: #1967d2; font-weight: 500; }
+.account-list li.broken { opacity: 0.5; text-decoration: line-through; }
 
 .sidebar-footer {
   margin-top: auto;

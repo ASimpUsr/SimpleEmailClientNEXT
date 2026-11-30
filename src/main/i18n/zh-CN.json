@@ -110,6 +110,7 @@
     "downloadFailed": "下载失败",
     "detailFailed": "无法获取邮件详情",
     "loginFailed": "登录失败",
+    "accountBroken": "该账户登录凭据已失效，请删除后重新登录",
     "sending": "发送中...",
     "downloading": "下载中...",
     "downloaded": "已下载",

@@ -3,7 +3,7 @@ const path = require('path');
 const { initConfig, getConfig, setConfig, getBaseDataPath, ensureBaseDir } = require('./config');
 const { initI18n, t, getAllStrings } = require('./i18n');
 const { encrypt, decrypt } = require('./security');
-const { registerMailHandlers } = require('./mail/handlers');
+const { registerMailHandlers, detectBrokenAccounts, removeAccountById, markAccountBroken } = require('./mail/handlers');
 const { closeAllClients } = require('./mail/imap');
 
 const fs = require('fs');
@@ -56,6 +56,44 @@ function saveWindowBounds() {
   setConfig('windowBounds', bounds);
 }
 
+// 检测凭据无法解密的账户，弹窗让用户选择“忽略”或“清空账户”，避免卡启动/静默失败
+async function handleBrokenAccounts() {
+  let broken;
+  try {
+    broken = await detectBrokenAccounts();
+  } catch (e) {
+    console.error('检测账户凭据失败:', e && e.message ? e.message : e);
+    return;
+  }
+  if (!broken || broken.length === 0) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const names = broken.map((b) => b.email).join('\n');
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: '登录凭据无法解密',
+    message: '以下账户的登录凭据无法解密，可能因系统环境变化或应用升级导致：',
+    detail: names + '\n\n请选择「清空账户」删除后重新登录，或「忽略」暂时跳过该账户。',
+    buttons: ['忽略', '清空账户'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true
+  });
+
+  for (const b of broken) {
+    if (response === 1) {
+      removeAccountById(b.id);
+    } else {
+      markAccountBroken(b.id);
+    }
+  }
+
+  // 通知渲染进程刷新账户列表
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('mail:accounts-changed');
+  }
+}
+
 function createMainWindow() {
   const bounds = getWindowBounds();
   mainWindow = new BrowserWindow({
@@ -79,6 +117,23 @@ function createMainWindow() {
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
+    }
+  });
+
+  // 页面加载完成、渲染进程挂载并注册事件监听后，再检测损坏账户并弹窗
+  mainWindow.webContents.once('did-finish-load', () => {
+    setTimeout(() => handleBrokenAccounts(), 500);
+  });
+
+  // 邮件正文 iframe 因 sandbox 无 allow-same-origin 而跨源，渲染进程无法访问其 contentDocument，
+  // 因此 iframe 内的右键由主进程捕获后转发给渲染进程显示菜单
+  mainWindow.webContents.on('context-menu', (event, params) => {
+    const frame = event.frame || params.frame;
+    const mainFrame = mainWindow && mainWindow.webContents ? mainWindow.webContents.mainFrame : null;
+    if (frame && mainFrame && frame !== mainFrame) {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('mail:iframe-contextmenu', { x: params.x, y: params.y });
+      }
     }
   });
 

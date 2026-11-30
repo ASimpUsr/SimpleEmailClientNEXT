@@ -9,6 +9,8 @@ const SCOPES = ['Mail.Read', 'Mail.Send', 'Mail.ReadWrite', 'offline_access'];
 
 // 用户取消登录时的错误标记（前端据此静默处理，不弹错误提示）
 const USER_CANCELLED = '__USER_CANCELLED__';
+// 账户凭据解密失败标记（前端据此静默处理，不误报登录失效）
+const ACCOUNT_BROKEN = '__ACCOUNT_BROKEN__';
 
 async function startMicrosoftLogin() {
   const config = getConfig();
@@ -121,6 +123,11 @@ async function exchangeToken(code) {
 const refreshing = new Map();
 
 async function ensureToken(account) {
+  // 凭据解密失败时不要误报为“登录状态已失效”，由主进程弹窗引导用户处理
+  if (account.decryptFailed) {
+    throw new Error(ACCOUNT_BROKEN);
+  }
+
   const hasValidToken = account.accessToken && account.expiresAt && Date.now() < account.expiresAt - 60000;
   if (hasValidToken) return account.accessToken;
 

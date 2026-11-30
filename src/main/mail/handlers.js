@@ -20,12 +20,60 @@ async function decryptAccount(account) {
   if (account.type === 'graph') {
     const acc = { ...account };
     if (getConfig().security.encryptCredentials) {
-      acc.accessToken = await decrypt(account.accessToken);
-      acc.refreshToken = await decrypt(account.refreshToken);
+      const at = await decrypt(account.accessToken);
+      const rt = await decrypt(account.refreshToken);
+      acc.accessToken = at;
+      acc.refreshToken = rt;
+      // 原本非空的加密凭据解密后为空，说明凭据已损坏（无法解密）
+      if (account.accessToken && !at) acc.decryptFailed = true;
+      if (account.refreshToken && !rt) acc.decryptFailed = true;
     }
     return acc;
   }
   return account;
+}
+
+// 检测所有 Graph 账户中凭据无法解密的账户，供启动时弹窗提示
+async function detectBrokenAccounts() {
+  const config = getConfig();
+  if (!config.security.encryptCredentials) return [];
+  const broken = [];
+  for (const a of config.accounts) {
+    if (a.type !== 'graph') continue;
+    // 已被用户“忽略”过的账户不再重复提醒
+    if (a.broken) continue;
+    const at = await decrypt(a.accessToken);
+    const rt = await decrypt(a.refreshToken);
+    if ((a.accessToken && !at) || (a.refreshToken && !rt)) {
+      broken.push({ id: a.id, email: a.email });
+    }
+  }
+  return broken;
+}
+
+// 删除账户并清理其缓存
+function removeAccountById(id) {
+  const config = getConfig();
+  const idx = config.accounts.findIndex(a => a.id === id);
+  if (idx === -1) return false;
+  config.accounts.splice(idx, 1);
+  setConfig('accounts', config.accounts);
+  try {
+    cache.clearAccount(id);
+  } catch (err) {
+    console.warn('清理账户缓存失败:', err && err.message ? err.message : err);
+  }
+  return true;
+}
+
+// 标记账户凭据损坏（忽略），前端将跳过该账户
+function markAccountBroken(id) {
+  const config = getConfig();
+  const idx = config.accounts.findIndex(a => a.id === id);
+  if (idx === -1) return false;
+  config.accounts[idx] = { ...config.accounts[idx], broken: true };
+  setConfig('accounts', config.accounts);
+  return true;
 }
 
 async function saveOAuthAccount(result) {
@@ -49,7 +97,8 @@ function registerMailHandlers() {
     return config.accounts.map(a => ({
       id: a.id,
       email: a.email,
-      type: a.type
+      type: a.type,
+      broken: !!a.broken
     }));
   });
 
@@ -68,15 +117,7 @@ function registerMailHandlers() {
   });
 
   ipcMain.handle('mail:removeAccount', (_, id) => {
-    const config = getConfig();
-    config.accounts = config.accounts.filter(a => a.id !== id);
-    setConfig('accounts', config.accounts);
-    // 清理该账户的邮件元数据缓存
-    try {
-      cache.clearAccount(id);
-    } catch (err) {
-      console.warn('清理账户缓存失败:', err && err.message ? err.message : err);
-    }
+    removeAccountById(id);
     return true;
   });
 
@@ -256,4 +297,4 @@ function registerMailHandlers() {
   });
 }
 
-module.exports = { registerMailHandlers };
+module.exports = { registerMailHandlers, detectBrokenAccounts, removeAccountById, markAccountBroken };

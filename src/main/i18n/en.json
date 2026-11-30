@@ -110,6 +110,7 @@
     "downloadFailed": "Download failed",
     "detailFailed": "Failed to get email details",
     "loginFailed": "Login failed",
+    "accountBroken": "This account's credentials are invalid. Please remove it and sign in again.",
     "sending": "Sending...",
     "downloading": "Downloading...",
     "downloaded": "Downloaded",

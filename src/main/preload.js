@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('secxAPI', {
   onThemeChanged: (callback) => ipcRenderer.on('theme:changed', callback),
   onSettingsShow: (callback) => ipcRenderer.on('settings:show', callback),
   onMailPreviewData: (callback) => ipcRenderer.on('mail:preview-data', (_, message) => callback(message)),
+  onAccountsChanged: (callback) => ipcRenderer.on('mail:accounts-changed', callback),
+  onMailIframeContextMenu: (callback) => ipcRenderer.on('mail:iframe-contextmenu', (_, data) => callback(data)),
 
   // 邮件操作
   mail: {
