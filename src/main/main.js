@@ -2,7 +2,6 @@ const { app, BrowserWindow, ipcMain, shell, clipboard, dialog } = require('elect
 const path = require('path');
 const { initConfig, getConfig, setConfig, getBaseDataPath, ensureBaseDir } = require('./config');
 const { initI18n, t, getAllStrings } = require('./i18n');
-const { encrypt, decrypt } = require('./security');
 const { registerMailHandlers, detectBrokenAccounts, removeAccountById, markAccountBroken } = require('./mail/handlers');
 const { closeAllClients } = require('./mail/imap');
 
@@ -50,10 +49,23 @@ function getWindowBounds() {
   return cfg.windowBounds || { width: 1100, height: 720 };
 }
 
+let boundsSaveTimer = null;
 function saveWindowBounds() {
   if (!mainWindow) return;
-  const bounds = mainWindow.getBounds();
-  setConfig('windowBounds', bounds);
+  // resize/move 高频触发，防抖 300ms 再落盘，避免拖动窗口时同步写盘造成卡顿
+  if (boundsSaveTimer) clearTimeout(boundsSaveTimer);
+  boundsSaveTimer = setTimeout(() => {
+    boundsSaveTimer = null;
+    if (mainWindow) setConfig('windowBounds', mainWindow.getBounds());
+  }, 300);
+}
+
+function flushWindowBounds() {
+  if (boundsSaveTimer) {
+    clearTimeout(boundsSaveTimer);
+    boundsSaveTimer = null;
+  }
+  if (mainWindow) setConfig('windowBounds', mainWindow.getBounds());
 }
 
 // 检测凭据无法解密的账户，弹窗让用户选择“忽略”或“清空账户”，避免卡启动/静默失败
@@ -111,7 +123,10 @@ function createMainWindow() {
   });
 
   mainWindow.setMenuBarVisibility(false);
-  mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  // 开发模式通过 query 传入 dev 标志，渲染层据此加载带警告的开发版 Vue
+  mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'), {
+    query: process.argv.includes('--dev') ? { dev: '1' } : {}
+  });
 
   // 首屏渲染完成后再显示窗口，避免白屏，降低 LCP
   mainWindow.once('ready-to-show', () => {
@@ -140,7 +155,7 @@ function createMainWindow() {
   // 记忆窗口状态
   mainWindow.on('resize', saveWindowBounds);
   mainWindow.on('move', saveWindowBounds);
-  mainWindow.on('close', saveWindowBounds);
+  mainWindow.on('close', flushWindowBounds);
 
   if (process.argv.includes('--dev')) {
     mainWindow.webContents.openDevTools();
@@ -228,14 +243,27 @@ ipcMain.handle('config:set', (_, key, value) => {
 });
 ipcMain.handle('i18n:t', (_, key) => t(key));
 ipcMain.handle('i18n:getAll', () => getAllStrings());
-ipcMain.handle('security:encrypt', (_, data) => encrypt(data));
-ipcMain.handle('security:decrypt', (_, data) => decrypt(data));
 ipcMain.handle('window:openSettings', () => openSettingsWindow());
 ipcMain.handle('window:openPreview', (_, message) => openPreviewWindow(message));
 ipcMain.handle('app:getVersion', () => app.getVersion());
-// 打开外部链接
+
+// 外链协议白名单：仅允许 http/https/mailto，阻断 javascript:/file: 等危险协议
+function isSafeExternalUrl(url) {
+  if (typeof url !== 'string' || !url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+  } catch (e) {
+    return false;
+  }
+}
+
+// 打开外部链接（仅放行 http/https/mailto，阻断 javascript: 等危险协议）
 ipcMain.handle('open-external', async (_, url) => {
   try {
+    if (!isSafeExternalUrl(url)) {
+      return { error: 'Blocked URL' };
+    }
     await shell.openExternal(url);
     return true;
   } catch (e) {
@@ -305,6 +333,44 @@ function sanitizeFilename(name) {
   return name.replace(/[<>:"/\\|?*]/g, '_');
 }
 
+// 将 base64 内容分块解码并流式写入文件，避免一次性 Buffer 造成大附件内存峰值与主进程阻塞
+function writeBase64ToFile(base64, filePath, onProgress) {
+  return new Promise((resolve, reject) => {
+    const writeStream = fs.createWriteStream(filePath);
+    writeStream.on('error', reject);
+    writeStream.on('finish', resolve);
+
+    const CHUNK_CHARS = 4 * 1024 * 1024; // 每块 4MB 字符，解码后约 3MB 字节
+    const total = base64.length;
+    let offset = 0;
+    let writtenBytes = 0;
+
+    function writeNext() {
+      if (offset >= total) {
+        writeStream.end();
+        return;
+      }
+      const end = Math.min(offset + CHUNK_CHARS, total);
+      let buf;
+      try {
+        buf = Buffer.from(base64.slice(offset, end), 'base64');
+      } catch (e) {
+        reject(e);
+        return;
+      }
+      offset = end;
+      writtenBytes += buf.length;
+      if (onProgress) onProgress(writtenBytes);
+      if (!writeStream.write(buf)) {
+        writeStream.once('drain', writeNext);
+      } else {
+        setImmediate(writeNext);
+      }
+    }
+    writeNext();
+  });
+}
+
 ipcMain.handle('attachment:autoDownload', async (_, attachment) => {
   try {
     const accountId = sanitizeFilename(attachment.accountId || 'unknown');
@@ -313,47 +379,18 @@ ipcMain.handle('attachment:autoDownload', async (_, attachment) => {
     const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
 
     if (!fs.existsSync(filePath)) {
-      const contentBuffer = Buffer.from(attachment.content, 'base64');
-      const totalSize = contentBuffer.length;
-
-      if (totalSize > 0) {
-        const chunkSize = 1024 * 1024;
-
-        await new Promise((resolve, reject) => {
-          let written = 0;
-          const writeStream = fs.createWriteStream(filePath);
-          writeStream.on('error', reject);
-          writeStream.on('finish', resolve);
-
-          function writeChunk() {
-            let ok = true;
-            while (ok && written < totalSize) {
-              const end = Math.min(written + chunkSize, totalSize);
-              const chunk = contentBuffer.slice(written, end);
-              written = end;
-              const progress = Math.floor((written / totalSize) * 100);
-              mainWindow?.webContents.send('attachment:progress', {
-                id: attachment.id,
-                progress,
-                total: totalSize,
-                loaded: written
-              });
-              if (written < totalSize) {
-                ok = writeStream.write(chunk);
-              } else {
-                writeStream.end(chunk);
-                return;
-              }
-            }
-            if (!ok) {
-              writeStream.once('drain', writeChunk);
-            }
-          }
-          writeChunk();
+      const content = attachment.content || '';
+      // base64 字符数 * 3 / 4 估算解码后的字节数，用于进度展示
+      const totalBytes = Math.floor(content.length * 3 / 4);
+      await writeBase64ToFile(content, filePath, (writtenBytes) => {
+        const progress = totalBytes > 0 ? Math.min(100, Math.floor((writtenBytes / totalBytes) * 100)) : 100;
+        mainWindow?.webContents.send('attachment:progress', {
+          id: attachment.id,
+          progress,
+          total: totalBytes,
+          loaded: writtenBytes
         });
-      } else {
-        fs.writeFileSync(filePath, contentBuffer);
-      }
+      });
     }
 
     shell.openPath(filePath);
@@ -396,8 +433,7 @@ ipcMain.handle('attachment:saveAs', async (_, attachment) => {
   });
   if (result.canceled) return { canceled: true };
   try {
-    const buffer = Buffer.from(attachment.content, 'base64');
-    fs.writeFileSync(result.filePath, buffer);
+    await writeBase64ToFile(attachment.content || '', result.filePath);
     return { success: true, path: result.filePath };
   } catch (e) {
     return { error: e.message };
@@ -412,8 +448,7 @@ ipcMain.handle('attachment:download', async (_, attachment) => {
     const filePath = path.join(destDir, sanitizeFilename(attachment.filename));
 
     if (!fs.existsSync(filePath)) {
-      const buffer = Buffer.from(attachment.content, 'base64');
-      fs.writeFileSync(filePath, buffer);
+      await writeBase64ToFile(attachment.content || '', filePath);
     }
     return { success: true, path: filePath };
   } catch (e) {
@@ -437,14 +472,25 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => {
-  closeAllClients();
+let isQuitting = false;
+app.on('before-quit', (event) => {
+  if (isQuitting) return;
+  event.preventDefault();
+  isQuitting = true;
+  // 等待所有 IMAP 连接正常关闭后再真正退出，避免连接悬挂
+  Promise.resolve(closeAllClients())
+    .catch(() => {})
+    .finally(() => {
+      app.quit();
+    });
 });
 
 // 外链用系统浏览器打开
 app.on('web-contents-created', (_, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isSafeExternalUrl(url)) {
+      shell.openExternal(url);
+    }
     return { action: 'deny' };
   });
 });

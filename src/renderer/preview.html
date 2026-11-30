@@ -202,8 +202,9 @@
             
             const sizeStr = formatSize(att.size || att.length || 0);
             
+            const safeName = escapeHtml(att.filename || '');
             item.innerHTML = `
-              <span class="name" title="${att.filename}">${att.filename}</span>
+              <span class="name" title="${safeName}">${safeName}</span>
               <span class="size">${sizeStr}</span>
             `;
             

@@ -280,21 +280,6 @@ function registerMailHandlers() {
       return await imap.searchMessages(account, folder, query, page, pageSize);
     }
   });
-
-  // 更新账户
-  ipcMain.handle('mail:updateAccount', async (_, id, updates) => {
-    const config = getConfig();
-    const index = config.accounts.findIndex(a => a.id === id);
-    if (index === -1) throw new Error('账户不存在');
-
-    if (updates.password && config.security.encryptCredentials) {
-      updates.password = await encrypt(updates.password);
-    }
-
-    config.accounts[index] = { ...config.accounts[index], ...updates };
-    setConfig('accounts', config.accounts);
-    return true;
-  });
 }
 
 module.exports = { registerMailHandlers, detectBrokenAccounts, removeAccountById, markAccountBroken };

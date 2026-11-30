@@ -102,7 +102,7 @@ async function listFolders(account) {
   const tree = await client.listTree();
   const folders = [];
   
-  function traverse(node, pathPrefix = '') {
+  function traverse(node) {
     if (node.path) {
       folders.push({
         name: node.name,
@@ -111,7 +111,7 @@ async function listFolders(account) {
       });
     }
     if (node.folders) {
-      node.folders.forEach(child => traverse(child, node.path));
+      node.folders.forEach(child => traverse(child));
     }
   }
   traverse(tree);

@@ -47,6 +47,27 @@
 
   const pageCache = new Map();
   const messageCache = new Map();
+  // 缓存上限：邮件详情（含附件 base64）最占内存，限制条数防止长时间运行内存无限增长
+  const PAGE_CACHE_LIMIT = 20;
+  const MESSAGE_CACHE_LIMIT = 20;
+
+  // 简单 LRU：命中时移到末尾，保证最久未访问的条目被优先淘汰
+  function cacheGet(map, key) {
+    if (!map.has(key)) return undefined;
+    const value = map.get(key);
+    map.delete(key);
+    map.set(key, value);
+    return value;
+  }
+
+  function cacheSet(map, key, value, limit) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, value);
+    while (map.size > limit) {
+      const oldestKey = map.keys().next().value;
+      map.delete(oldestKey);
+    }
+  }
 
   const { createApp } = Vue;
 
@@ -486,7 +507,7 @@
         if (pageNumber < 1) return;
         if (pageNumber > 1 && !this.hasMore && pageNumber > this.knownMaxPage) return;
 
-        const cached = pageCache.get(pageNumber);
+        const cached = cacheGet(pageCache, pageNumber);
         if (cached) {
           this.currentPage = pageNumber;
           this.messages = cached;
@@ -514,7 +535,7 @@
           const isNewPage = this.currentPage !== pageNumber;
           const changed = isNewPage || !this.sameUidList(this.messages, messages);
           if (changed) {
-            pageCache.set(pageNumber, messages);
+            cacheSet(pageCache, pageNumber, messages, PAGE_CACHE_LIMIT);
             this.currentPage = pageNumber;
             this.messages = messages;
           }
@@ -545,7 +566,7 @@
           );
           if (this.currentAccountId !== accountId || this.currentFolder !== folder) return;
           const messages = Array.isArray(cached) ? cached : [];
-          pageCache.set(pageNumber, messages);
+          cacheSet(pageCache, pageNumber, messages, PAGE_CACHE_LIMIT);
           this.currentPage = pageNumber;
           this.messages = messages;
           this.knownMaxPage = Math.max(this.knownMaxPage, pageNumber);
@@ -619,7 +640,7 @@
         activeLoadUid = uid;
         this.detailError = '';
 
-        const cached = messageCache.get(uid);
+        const cached = cacheGet(messageCache, uid);
         if (cached) {
           if (activeLoadUid !== uid) return;
           this.currentMessage = cached;
@@ -640,7 +661,7 @@
               if (!att.id) att.id = 'att-' + i + '-' + (att.filename || 'file');
             });
           }
-          messageCache.set(uid, msg);
+          cacheSet(messageCache, uid, msg, MESSAGE_CACHE_LIMIT);
           if (activeLoadUid !== uid) return;
           this.currentMessage = msg;
           this.remoteBlocked = true;
@@ -1659,6 +1680,11 @@
           refreshTimer = null;
         }
         window.secxAPI.getConfig().then((config) => {
+          // 异步回调到达时先清掉可能已由更晚调用设置的旧定时器，避免竞态下泄漏
+          if (refreshTimer) {
+            clearInterval(refreshTimer);
+            refreshTimer = null;
+          }
           if (config.general.autoRefresh && this.currentAccountId) {
             const interval = (config.general.refreshInterval || 300) * 1000;
             refreshTimer = setInterval(() => {

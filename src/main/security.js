@@ -57,10 +57,12 @@ async function decrypt(stored) {
       return result;
     } catch (e) {
       console.error('Decrypt failed:', e.message);
+      // 解密失败必须返回空串，让上层 detectBrokenAccounts 识别凭据损坏并弹窗
+      return '';
     }
   }
 
-  // 兜底：可能是旧版本在加密不可用时保存的 base64 明文
+  // 兜底：仅当加密不可用时才会走到这里，视为旧版本保存的 base64 明文
   try {
     return Buffer.from(stored, 'base64').toString('utf8');
   } catch (e) {

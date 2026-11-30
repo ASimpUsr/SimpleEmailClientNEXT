@@ -363,12 +363,7 @@ async function getMessage(account, messageId, folderId) {
         date: new Date(first.receivedDateTime).toLocaleString(),
         html: first.body?.contentType === 'html' ? first.body.content : '',
         text: first.body?.contentType === 'text' ? first.body.content : '',
-        attachments: attachments.map(att => ({
-          filename: att.name,
-          content: att.contentBytes,
-          contentType: att.contentType,
-          size: att.size
-        }))
+        attachments
       };
     }
   } catch (err) {

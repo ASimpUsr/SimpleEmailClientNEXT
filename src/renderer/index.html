@@ -453,7 +453,11 @@
   </div>
 </div>
 
-<script src="../../node_modules/vue/dist/vue.global.prod.js"></script>
+<script>
+  // 开发模式加载带警告的开发版 Vue，生产模式加载压缩版
+  var SECX_DEV = new URLSearchParams(location.search).get('dev') === '1';
+  document.write('<script src="../../node_modules/vue/dist/' + (SECX_DEV ? 'vue.global.js' : 'vue.global.prod.js') + '"><\/script>');
+</script>
 <script src="js/main.js"></script>
 <script src="../../node_modules/squire-rte/dist/squire.js"></script>
 </body>

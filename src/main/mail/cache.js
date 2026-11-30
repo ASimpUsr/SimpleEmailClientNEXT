@@ -20,7 +20,9 @@ function getDb() {
       date TEXT DEFAULT '',
       received INTEGER DEFAULT 0,
       PRIMARY KEY (accountId, folder, uid)
-    )
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_acc_folder_received
+      ON messages(accountId, folder, received DESC);
   `);
   return db;
 }

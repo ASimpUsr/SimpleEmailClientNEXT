@@ -66,8 +66,13 @@ async function sendMail(account, mail) {
     });
   }
 
-  await transporter.sendMail(mailOptions);
-  return true;
+  try {
+    await transporter.sendMail(mailOptions);
+    return true;
+  } finally {
+    // 用完即关闭连接，避免 SMTP 连接/事件监听器泄漏
+    transporter.close();
+  }
 }
 
 function getContentType(filename) {
