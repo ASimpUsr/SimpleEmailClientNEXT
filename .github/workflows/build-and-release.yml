@@ -14,29 +14,30 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            platform: windows
-            asset_glob: dist/*.exe
+            artifact_name: dist_windows
+            file_pattern: dist/*.exe
           - os: ubuntu-latest
-            platform: linux
-            asset_glob: dist/*.deb
+            artifact_name: dist_linux
+            file_pattern: dist/*.deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
 
       - name: Build
         run: npm run build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ matrix.platform }}
-          path: ${{ matrix.asset_glob }}
-          if-no-files-found: error
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.file_pattern }}
 
   release:
     needs: build
@@ -46,7 +47,8 @@ jobs:
       - name: Download Artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: dist-*
+          pattern: dist_*
+          path: dist
           merge-multiple: true
 
       - name: Release
